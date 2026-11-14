@@ -1,0 +1,24 @@
+Sim A ($n=5000$) & $\hat\mu$ & true $\mu$ (in SEs) & max $= 1.56$ SE & \cmark \\
+Sim A ($n=5000$) & $\hat\Sigma$ & true $\Sigma$ (in SEs) & max $= 1.99$ SE & \cmark \\
+Sim A ($n=5000$) & $L$ (Cholesky) & \texttt{np.linalg.cholesky} & max $=4.4\times10^{-16}$ & \cmark \\
+Sim A ($n=5000$) & $\hat\Sigma^{-1}$ & \texttt{np.linalg.inv} & max $=2.8\times10^{-17}$ & \cmark \\
+Sim A ($n=5000$) & $d^2$ (all points) & \texttt{inv}-based $d^2$ & rel $=2.5\times10^{-16}$ & \cmark \\
+Sim A ($n=5000$) & $\mathrm{Cov}(\hat\Sigma^{-1/2}(x-\hat\mu))$ & $I_5$ & max $=9.4\times10^{-13}$ & \cmark \\
+Sim A ($n=5000$) & FAR, $\alpha=0.01$ & $\alpha\pm3$\,SE & $0.0102$ vs $0.01\pm0.0042$ & \cmark \\
+Sim A ($n=5000$) & FAR, $\alpha=0.05$ & $\alpha\pm3$\,SE & $0.0516$ vs $0.05\pm0.0092$ & \cmark \\
+Sim A ($n=5000$) & $d^2$ distribution & $\chi^2_5$ (KS test) & $p=0.47$ & \cmark \\
+Sim A ($n=50\ldots5000$) & slope of $\|\hat\mu-\mu\|$ vs $n$ & $-1/2$ & $-0.490$ & \cmark \\
+Sim A stress ($t_3$) & FAR, $\alpha=0.01$ & expected $\neq\alpha$ & $0.0456$ vs $0.01$ & \cmark \\
+Sim A stress (dup.\ feature) & $\mathrm{cond}(\hat\Sigma)$ & expected $\approx\infty$ & $3.1\times10^{17}$; Cholesky fails & \cmark \\
+Sim B ($n=2000$) & $\hat\lambda_1,\dots,\hat\lambda_{10}$ & \texttt{np.linalg.eigh} & max $=4.4\times10^{-15}$ & \cmark \\
+Sim B ($n=2000$) & $\hat w_1,\dots,\hat w_5$ (signs aligned) & \texttt{np.linalg.eigh} & max $=8.5\times10^{-13}$ & \cmark \\
+Sim B ($n=2000$) & $\hat\lambda_j$ vs $s_j^2/(n-1)$ & \texttt{np.linalg.svd} & max $=1.1\times10^{-14}$ & \cmark \\
+Sim B ($n=2000$) & $\hat\lambda_1,\dots,\hat\lambda_5$ & true $\lambda_j$ (in SEs) & max $=1.17$ SE & \cmark \\
+Sim B ($n=2000$) & $|\hat W_5^\top W^\star|$ & $I_5$ & min diag $=0.9936$ & \cmark \\
+Sim B ($n=2000$) & off-diag.\ of $\hat\Sigma$ (D6) & 0 & max $=4.4\times10^{-12}$ & \cmark \\
+Sim B ($n=2000$) & $P^2-P$, $P-P^\top$ (D7) & 0 & max $=8.3\times10^{-17}$ & \cmark \\
+Sim B (test) & FAR, $\alpha=0.01$ & $\alpha\pm3$\,SE & $0.0085$ vs $0.01\pm0.0067$ & \cmark \\
+Sim B (test) & FAR, $\alpha=0.05$ & $\alpha\pm3$\,SE & $0.0495$ vs $0.05\pm0.0146$ & \cmark \\
+Sim B ($n=2000$) & $d^2$ in library basis (D8) & $d^2$ in our basis & max $=3.0\times10^{-14}$ & \cmark \\
+Sim B ($n=50\ldots5000$) & slope of eigenvalue error vs $n$ & $-1/2$ & $-0.468$ & \cmark \\
+Sim B stress (equal $\lambda_4=\lambda_5$) & $d^2$ under rotation of PC4/PC5 & $d^2$ in our basis & max $=1.2\times10^{-13}$ & \cmark \\

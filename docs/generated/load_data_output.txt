@@ -1,0 +1,8 @@
+PneumoniaMNIST (28 x 28)
+  train: images (4708, 28, 28) uint8, labels (4708,); normal = 1214, pneumonia = 3494, pixel range [0, 255]
+  val  : images (524, 28, 28) uint8, labels (524,); normal = 135, pneumonia = 389, pixel range [0, 255]
+  test : images (624, 28, 28) uint8, labels (624,); normal = 234, pneumonia = 390, pixel range [0, 254]
+  missing values: 0;  label values: [0 1]
+  duplicate train-normal images: 1; train images also in val/test: 8 (8 in val, 0 in test, 0 of them normal)
+[macros] wrote 22 values to docs/generated/real_data.tex
+  figures: figures/real_samples.pdf, figures/real_mean_hist.pdf

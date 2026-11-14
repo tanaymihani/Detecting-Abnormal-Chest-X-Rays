@@ -1,0 +1,568 @@
+\documentclass[11pt]{article}
+\input{common/preamble}
+\hypersetup{pdftitle={DS5020 Final Project, Iteration 2: The Math Foundation}}
+
+\title{\textbf{Detecting Abnormal Chest X-Rays with PCA\\ and the Multivariate Normal Distribution}\\[6pt]
+\large DS5020 Final Project, Iteration 2\\
+The Math Foundation: Definitions, Derivations, Data and Simulations}
+\author{Achintya Shah \quad Tanay Mihani \quad Pratham Pise\\[2pt]
+\small DS5020 Intro to Linear Algebra \& Probability, Fall 2026, Dr.\ Fatema Nafa}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-1.5em}
+\begin{center}\small
+\ifx\repourl\empty\else Repository: \expandafter\url\expandafter{\repourl}\\\fi
+Every simulation and real-data number in this report is printed by a script in \texttt{src/} (Section~\ref{sec:setup}).
+\end{center}
+
+\begin{abstract}\noindent
+We want to learn what a normal chest X-ray looks like from normal scans only, and then flag the scans that this model cannot explain. Each $28\times28$ PneumoniaMNIST image is a vector in $\R^{784}$. We project it onto the top $k$ eigenvectors of the sample covariance matrix (PCA), model the $k$ scores with a multivariate normal distribution, and flag a scan when its squared Mahalanobis distance is larger than the $\chi^2_k$ quantile. In this iteration we fix the notation, state the assumptions, and derive the results the method needs (all except Hotelling's $T^2$ result in R1, which we quote): eight propositions on PCA and on the score model (D1--D8, which include the five Project~4 questions), two remarks, and the five Project~9 questions. We write the algorithm as math, load and describe the real data, and run two simulations in which the true answer is known to check the derivations with numbers.
+\end{abstract}
+
+\setcounter{tocdepth}{1}
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Project Leader and Task Table}\label{sec:leader}
+\textbf{Project leader for Iteration 2: Tanay Mihani.} The leader gave every derivation and every math question one owner and one checker (they are printed under each result), kept the task table up to date, and presents our status at the check-in. Every member owns math in both the PCA part and the probability part, and any of us can explain any derivation. We split the work so that each member carries the same estimated effort; the Excel plan lists the effort of every task.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.6cm}ll@{}}
+\toprule
+ID & Task & Owner & Checker & Status\\\midrule
+T2.1 & Notation table, definitions, data--math link (\S\ref{sec:notation}) & Tanay & Pratham & done\\
+T2.2 & Assumptions and how to check them (\S\ref{sec:assump}) & Pratham & Achintya & done\\
+T2.3 & PCA derivations D1--D5 (\S\ref{sec:derivpca}) & see below & see below & done\\
+T2.4 & Score-model derivations D6--D8, remarks R1--R2 (\S\ref{sec:derivmodel}) & see below & see below & done\\
+T2.5 & Iteration 2 math questions Q1--Q5 (\S\ref{sec:iter2q}) & see below & see below & done\\
+T2.6 & Algorithm as math, sizes and operation counts (\S\ref{sec:algo}) & Achintya & Tanay & done\\
+T2.7 & Real data loading and description (\S\ref{sec:realdesc}) & Achintya & Tanay & done\\
+T2.8 & Simulation A, the multivariate-normal step (\S\ref{sec:simcheck}) & Pratham & Achintya & done\\
+T2.9 & Simulation B, the full pipeline (\S\ref{sec:simcheck}) & Pratham & Tanay & done\\
+T2.10 & Repository, Overleaf project, README (\S\ref{sec:setup}) & Achintya & Pratham & done\\
+T2.11 & Excel project plan (\S\ref{sec:setup}) & Tanay & Pratham & done\\
+\bottomrule
+\end{tabularx}
+\end{center}
+Each derivation, remark and math question has one owner and one checker:
+\begin{center}\small
+\begin{tabular}{@{}lll@{\hspace{2.5em}}lll@{}}
+\toprule
+Result & Owner & Checker & Result & Owner & Checker\\\midrule
+D1 & Tanay & Pratham & R1 & Achintya & Tanay\\
+D2 & Pratham & Achintya & R2 & Pratham & Achintya\\
+D3 & Achintya & Tanay & Q1 & Achintya & Pratham\\
+D4 & Tanay & Pratham & Q2 & Tanay & Achintya\\
+D5 & Pratham & Achintya & Q3 & Tanay & Achintya\\
+D6 & Achintya & Pratham & Q4 & Pratham & Tanay\\
+D7 & Pratham & Tanay & Q5 & Tanay & Achintya\\
+D8 & Tanay & Achintya & & & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% =====================================================================
+\section{Notation and Definitions}\label{sec:notation}
+\subsection{Notation}
+Vectors are columns. A row of a data matrix is written as a column vector when it appears in a formula.
+
+\begin{center}\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{7.0cm}>{\raggedright\arraybackslash}p{4.3cm}@{}}
+\toprule
+Symbol & Meaning & Dimensions\\\midrule\endhead
+\multicolumn{3}{@{}l}{\emph{Data and PCA}}\\
+$n$ & number of normal training images (after cleaning) & scalar, $n=\realNtrain$\\
+$p$ & pixels per image, $28\times 28$ & scalar, $p=784$\\
+$X$ & data matrix of the training normals, row $i$ = image $i$ & $\R^{n\times p}$\\
+$x_i,\ x$ & one image (row of $X$), or a new image to score & $\R^{p}$\\
+$\one$ & vector of ones & $\R^{n}$\\
+$I,\ I_k$ & identity matrix ($I_k$ has size $k$) & square\\
+$\xbar=\tfrac1n X\T\one$ & mean image & $\R^{p}$\\
+$\Xc=X-\one\xbar\T$ & centred data matrix & $\R^{n\times p}$\\
+$C=\tfrac1{n-1}\Xc\T\Xc$ & sample covariance of the pixels & $\R^{p\times p}$\\
+$\lambda_1\ge\dots\ge\lambda_p\ge0,\ w_j$ & eigenvalues and unit eigenvectors of $C$ & $\R,\ \R^p$\\
+$W=[w_1,\dots,w_p],\ \Lambda=\diag(\lambda_j)$ & eigendecomposition $C=W\Lambda W\T$ & $\R^{p\times p}$\\
+$t=\Xc w$ & scores of all training images along one direction $w$ (D2) & $\R^{n}$\\
+$\mathcal L$ & Lagrangian in D2 & scalar\\
+$k$ & number of principal components kept & scalar, $1\le k<n$\\
+$k_{\max}$ & number of eigenpairs computed by power iteration & scalar (we use $100$)\\
+$W_k=[w_1,\dots,w_k],\ \Lambda_k$ & directions kept and their eigenvalues $\diag(\lambda_1,\dots,\lambda_k)$ & $\R^{p\times k},\ \R^{k\times k}$\\
+$\Xc=USV\T$ & thin SVD; $S=\diag(s_1,\dots,s_r)$, $r=\rank \Xc$ & $U\in\R^{n\times r}$, $S\in\R^{r\times r}$, $V\in\R^{p\times r}$\\
+$z=W_k\T(x-\xbar)$ & PCA scores of an image & $\R^{k}$\\
+$Z=\Xc W_k$ & score matrix of the training images & $\R^{n\times k}$\\
+$P=W_kW_k\T$ & orthogonal projector onto $C(W_k)$ & $\R^{p\times p}$\\
+$\hat x=\xbar+P(x-\xbar)$ & rank-$k$ reconstruction of an image (D7) & $\R^{p}$\\
+$\delta=(I-P)(x-\xbar)$ & residual of the rank-$k$ reconstruction (D7) & $\R^{p}$\\
+$e(x)=\|\delta\|_2^2$ & reconstruction error (second anomaly score) & scalar $\ge0$\\
+$R$ & orthogonal change of basis inside $C(W_k)$ (D8) & $\R^{k\times k}$\\
+$T_j$ & number of power iterations for component $j$ & scalar\\
+$C^{(j)}$ & covariance after the first $j-1$ deflation steps, $C^{(1)}=C$ (Step 5) & $\R^{p\times p}$\\[2pt]
+\multicolumn{3}{@{}l}{\emph{Score model and threshold}}\\
+$\mu,\ \Sigma$ & mean and covariance of the scores (model parameters) & $\R^{k},\ \R^{k\times k}$\\
+$\ell(\mu,\Sigma)$ & log-likelihood of the scores (Q1) & scalar\\
+$\bar z=\frac1n\sum_iz_i$ & sample mean of the scores (Q1) & $\R^{k}$\\
+$\muh,\ \Sh$ & maximum-likelihood estimates of $\mu,\Sigma$ & $\R^{k},\ \R^{k\times k}$\\
+$\hat\sigma_j^2$ & $j$-th diagonal entry of $\Sh$ & scalar\\
+$\Sigma=Q\Gamma Q\T$, $Q=[q_1,\dots,q_k]$, $\Gamma=\diag(\gamma_j)$ & eigendecomposition of a PD $\Sigma$ (Q2, Q4; called $Q\Lambda Q\T$ in the question) & $\R^{k\times k}$\\
+$\Sigma^{-1/2}=Q\Gamma^{-1/2}Q\T$ & symmetric inverse square root (Q4) & $\R^{k\times k}$\\
+$\zeta=\Sigma^{-1/2}(x-\mu)$ & whitened vector of a point $x\in\R^k$, the $Z$ of the hint in Q3 & $\R^{k}$\\
+$\hat\zeta=\Sh^{-1/2}(x-\muh)$ & the same with the estimated $\muh,\Sh$ (Simulation A) & $\R^{k}$\\
+$G,\ g_j$ & auxiliary PD matrix and its eigenvalues in the proof of Q1 & $\R^{k\times k}$, scalar\\
+$\eta=Q\T v$ & coordinates of $v$ in the eigenbasis of $\Sigma$ (Q2) & $\R^{k}$\\
+$L$ & Cholesky factor, $\Sh=LL\T$, lower triangular & $\R^{k\times k}$\\
+$\xi$ & solution of $L\xi=z-\muh$ (Step 10) & $\R^{k}$\\
+$d^2(x)=(z-\muh)\T\Sh^{-1}(z-\muh)$ & squared Mahalanobis distance (anomaly score) & scalar $\ge0$\\
+$\alpha$ & target false-alarm rate & $(0,1)$\\
+$F_{\chi^2_k}$ & CDF of the $\chi^2_k$ distribution & $[0,\infty)\to[0,1]$\\
+$\tau_\alpha=F^{-1}_{\chi^2_k}(1-\alpha)$ & flagging threshold & scalar\\
+$F_{k,\,n-k}$ & $F$ distribution with $k$ and $n-k$ degrees of freedom (R1) & --\\
+$y\in\{0,1\}$ & label: 0 normal, 1 pneumonia (used only for evaluation) & scalar\\
+$m,\ m_0,\ m_1$ & number of scans scored; of them normal, pneumonia & scalars\\
+$\mathbb{I}\{\cdot\}$ & indicator: $1$ if the statement in braces is true, else $0$ & scalar\\
+SE & standard error of an estimate & scalar\\[2pt]
+\multicolumn{3}{@{}l}{\emph{Simulations} (Section~\ref{sec:simcheck})}\\
+$B$ & random matrix that builds the true $\Sigma=BB\T+5I$ in Simulation A & $\R^{5\times5}$\\
+$\mu^\star,\ W^\star,\ \lambda^\star_j$ & true mean image, true directions, true variances in Simulation B & $\R^{64},\ \R^{64\times5}$, scalars\\
+$h,\ \varepsilon$ & latent scores and pixel noise in Simulation B & $\R^{5},\ \R^{64}$\\
+\bottomrule
+\end{longtable}
+\end{center}
+\noindent In the definitions and in the Project~9 questions (Q2--Q5), $x$ is a point of $\R^k$ and $\mu,\Sigma$ are the true parameters, as in the questions; in our pipeline this point is the score vector $z$. In Simulation A the normal model is fitted directly to 5-dimensional data, so there $k=5$ and there is no PCA step. We write $s_j$ for singular values so that $\Sigma$ always means a covariance matrix.
+
+\subsection{Definitions}\label{sec:defs}
+\begin{definition}[Sample mean and covariance matrix]\label{def:cov}
+For data $x_1,\dots,x_n\in\R^p$ the sample mean is $\xbar=\frac1n\sum_i x_i=\frac1nX\T\one$ and the sample covariance matrix is $C=\frac1{n-1}\sum_i(x_i-\xbar)(x_i-\xbar)\T=\frac1{n-1}\Xc\T\Xc$. Entry $C_{ab}$ is the sample covariance of pixels $a$ and $b$; $C_{aa}$ is the variance of pixel $a$. For a random vector $x$, $\Cov(x)=\E[(x-\E x)(x-\E x)\T]$.
+\end{definition}
+\begin{definition}[Symmetric, positive semi-definite, positive definite]\label{def:psd}
+$A\in\R^{m\times m}$ is symmetric if $A\T=A$; positive semi-definite (PSD) if moreover $v\T Av\ge0$ for all $v$; positive definite (PD) if $v\T Av>0$ for all $v\ne0$.
+\end{definition}
+\begin{definition}[Eigenvalue, eigenvector; spectral theorem]\label{def:eig}
+$\lambda\in\R$ is an eigenvalue of $A$ with eigenvector $v\neq0$ if $Av=\lambda v$. \emph{Spectral theorem} (a known theorem we use without proof \cite{strang}): every real symmetric $A$ can be written $A=Q\Lambda Q\T$ with $Q$ orthogonal and $\Lambda$ real diagonal; the columns of $Q$ are orthonormal eigenvectors.
+\end{definition}
+\begin{definition}[Orthogonal matrix, orthonormal columns]\label{def:orth}
+$Q\in\R^{m\times m}$ is orthogonal if $Q\T Q=QQ\T=I$. $W_k\in\R^{p\times k}$ has orthonormal columns if $W_k\T W_k=I_k$.
+\end{definition}
+\begin{definition}[Singular value decomposition]\label{def:svd}
+Every $A\in\R^{n\times p}$ of rank $r$ can be written $A=USV\T$ with $U\T U=V\T V=I_r$ and $S=\diag(s_1\ge\dots\ge s_r>0)$ \cite{strang}.
+\end{definition}
+\begin{definition}[Column space, rank, orthogonal projection]\label{def:proj}
+$C(A)=\{Av\}$ is the column space of $A$ and $\rank A=\dim C(A)$. A matrix $P$ is an orthogonal projector if $P^2=P$ and $P\T=P$; then $Px$ is the closest point of $C(P)$ to $x$ and $x-Px\perp C(P)$.
+\end{definition}
+\begin{definition}[Trace]\label{def:trace}
+$\tr(A)=\sum_iA_{ii}$. It is linear and cyclic: $\tr(AB)=\tr(BA)$ whenever both products exist.
+\end{definition}
+\begin{definition}[Principal components, explained variance]\label{def:pc}
+The $j$-th principal direction is $w_j$, the $j$-th score of $x$ is $w_j\T(x-\xbar)$, and the explained-variance ratio of component $j$ is $\lambda_j/\sum_{l}\lambda_l$.
+\end{definition}
+\begin{definition}[Multivariate normal]\label{def:mvn}
+$x\sim\mathcal N(\mu,\Sigma)$ in $\R^k$, with $\Sigma$ PD, if it has density $f(x)=(2\pi)^{-k/2}|\Sigma|^{-1/2}\exp\!\big(-\tfrac12(x-\mu)\T\Sigma^{-1}(x-\mu)\big)$. Its moment-generating function is $M_x(t)=\E e^{t\T x}=\exp(t\T\mu+\tfrac12t\T\Sigma t)$.
+\end{definition}
+\begin{definition}[Independence, conditional probability]\label{def:indep}
+Events $A$ and $B$ are independent if $\Pr(A\cap B)=\Pr(A)\Pr(B)$; random vectors are independent if their joint density is the product of their densities. For $\Pr(B)>0$ the conditional probability of $A$ given $B$ is $\Pr(A\mid B)=\Pr(A\cap B)/\Pr(B)$.
+\end{definition}
+\begin{definition}[Likelihood, maximum-likelihood estimate]\label{def:mle}
+If $z_1,\dots,z_n$ are independent with density $f(z;\theta)$, the likelihood is $\prod_i f(z_i;\theta)$ and the log-likelihood is $\ell(\theta)=\sum_i\log f(z_i;\theta)$. The maximum-likelihood estimate (MLE) $\hat\theta$ is the value of $\theta$ that maximises $\ell$.
+\end{definition}
+\begin{definition}[Chi-squared distribution, quantile]\label{def:chi2}
+If $\zeta_1,\dots,\zeta_k$ are independent $\mathcal N(0,1)$, then $\sum_{j=1}^k\zeta_j^2$ has the chi-squared distribution with $k$ degrees of freedom, $\chi^2_k$. Its CDF $F_{\chi^2_k}$ is continuous and strictly increasing on $(0,\infty)$, and the mean is $k$. For $0<\alpha<1$ the $(1-\alpha)$ quantile $F^{-1}_{\chi^2_k}(1-\alpha)$ is the unique $t$ with $F_{\chi^2_k}(t)=1-\alpha$.
+\end{definition}
+\begin{definition}[$F$ distribution]\label{def:fdist}
+If $U\sim\chi^2_a$ and $V\sim\chi^2_b$ are independent, then $(U/a)/(V/b)$ has the $F$ distribution with $a$ and $b$ degrees of freedom, $F_{a,b}$.
+\end{definition}
+\begin{definition}[Mahalanobis distance]\label{def:maha}
+For $\Sigma$ PD, $d(x)=\sqrt{(x-\mu)\T\Sigma^{-1}(x-\mu)}$. It measures the distance from $\mu$ in units of the spread of the data in each direction.
+\end{definition}
+\begin{definition}[Cholesky factorisation]\label{def:chol}
+A PD matrix $\Sigma$ has a unique factorisation $\Sigma=LL\T$ with $L$ lower triangular and $L_{jj}>0$.
+\end{definition}
+\begin{definition}[Condition number]\label{def:cond}
+For a symmetric PD matrix $A$ with largest and smallest eigenvalues $\lambda_{\max}$ and $\lambda_{\min}$, $\cond(A)=\lambda_{\max}/\lambda_{\min}$. A large condition number means $A$ is close to singular, and solving a system with $A$ can magnify relative errors by up to $\cond(A)$.
+\end{definition}
+\begin{definition}[Binomial distribution]\label{def:binom}
+The number of successes in $m$ independent trials, each with success probability $\alpha$, has the $\mathrm{Bin}(m,\alpha)$ distribution, with mean $m\alpha$ and variance $m\alpha(1-\alpha)$.
+\end{definition}
+\begin{definition}[Detection rates as conditional probabilities]\label{def:rates}
+With ``flag'' meaning $d^2(x)>\tau$: false-alarm rate $=\Pr(\text{flag}\mid y=0)$, sensitivity (recall) $=\Pr(\text{flag}\mid y=1)$, precision $=\Pr(y=1\mid\text{flag})$, and $\mathrm{AUC}=\Pr(d^2(x')>d^2(x))$ for an independent abnormal scan $x'$ and normal scan $x$.
+\end{definition}
+
+\subsection{Connecting the data to the math}\label{sec:datamath}
+\begin{itemize}
+\item \textbf{One row} of $X$ is one normal chest X-ray from the training split: the $28\times28$ grey-level image read row by row into a vector of $p=784$ numbers.
+\item \textbf{One column} of $X$ is one pixel position across all training images (for example column $14\cdot28+14=406$ is the centre of the image).
+\item \textbf{One entry} $X_{ij}=(\text{grey level of pixel } j \text{ in image } i)/255\in[0,1]$, where $0$ is black and $1$ is white.
+\item \textbf{One entry of $C$}, $C_{ab}$, says how pixels $a$ and $b$ vary together across normal scans. \textbf{One eigenvector} $w_j$ is a $28\times28$ ``eigen-image'', a pattern of variation, and \textbf{one score} $z_j$ says how much of that pattern a scan contains.
+\item \textbf{One row of $Z$} is the $k$-number summary of one scan, and the multivariate normal is a model for these rows. \textbf{$d^2(x)$} is one number per scan. The label $y$ is never used for fitting.
+\end{itemize}
+
+% =====================================================================
+\section{Assumptions}\label{sec:assump}
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{6.15cm}>{\raggedright\arraybackslash}p{6.15cm}@{}}
+\toprule
+Assumption & What goes wrong in the math if it fails & How we check it on our data in Iteration 3\\\midrule\endhead
+\textbf{A1} Training scans are independent draws from the normal-scan distribution (no pneumonia, no duplicates). &
+The likelihood is no longer $\prod_i f(z_i)$, so $\muh,\Sh$ (Q1) are not the MLEs; contamination inflates $\Sh$ and lowers detection; duplicates over-weight some scans. &
+Train only on label-0 images; count and drop exact duplicates; count training images that also occur in val/test (leakage).\\[2pt]
+\textbf{A2} Scores are multivariate normal, $z\sim\mathcal N(\mu,\Sigma)$. &
+Q3 fails: $d^2$ is not $\chi^2_k$, so the false-alarm rate at $\tau_\alpha$ is not $\alpha$ (Q5). Heavy tails give too many false alarms. &
+QQ plot of $d^2$ against $\chi^2_k$; KS test; skewness, kurtosis, D'Agostino test and a QQ plot for every component.\\[2pt]
+\textbf{A3} $\Sh$ is positive definite and well conditioned ($n>k$, $\lambda_k>0$). &
+$\Sh^{-1}$ (Q2, Q4) does not exist or is dominated by rounding; $d^2$ explodes along near-null directions; Cholesky fails. &
+Condition number of $\Sh$; condition number of the full $784\times784$ covariance; whether Cholesky succeeds.\\[2pt]
+\textbf{A4} Held-out normal scans come from the same distribution as training normals. &
+Q5 relies on the new scan having the training distribution; a shift makes the observed false-alarm rate differ from $\alpha$. &
+Two-sample KS test of training $d^2$ against held-out normal $d^2$; observed against predicted false-alarm rate.\\[2pt]
+\textbf{A5} Pneumonia changes the scan inside the top-$k$ subspace. &
+$d^2$ only sees $W_k\T(x-\xbar)$; a change in $C(W_k)^\perp$ leaves $d^2$ like that of a normal scan. &
+AUC of $d^2$ against AUC of the reconstruction error $e(x)$; sensitivity against $k$.\\[2pt]
+\textbf{A6} Eigenvalues $\lambda_1,\dots,\lambda_k$ are distinct and $\lambda_k>\lambda_{k+1}$. &
+Single eigenvectors are not unique (any rotation inside a repeated eigenspace works), and power iteration converges slowly (rate $\lambda_{j+1}/\lambda_j$). By D8, $d^2$ is unaffected as long as $\lambda_k>\lambda_{k+1}$. &
+Ratios $\lambda_{j+1}/\lambda_j$ and iteration counts; an equal-eigenvalue stress test in simulation.\\
+\bottomrule
+\end{longtable}}
+
+% =====================================================================
+\section{Derivations}\label{sec:deriv}
+We state each result as a proposition and prove it. The rule used at each step is named in brackets. D6, D8 and R2 use the MLE formulas of Q1, which we prove in Section~\ref{sec:iter2q}.
+
+\subsection{PCA (these answer the five Project 4 questions)}\label{sec:derivpca}
+\begin{proposition}[D1, Project 4 Q1: $C$ is symmetric PSD]\label{prop:D1}
+$C=\frac1{n-1}\Xc\T\Xc$ is symmetric and $v\T Cv=\frac1{n-1}\|\Xc v\|^2\ge0$ for every $v\in\R^p$. Hence its eigenvalues are real and non-negative.
+\end{proposition}
+\owner{Tanay Mihani}{Pratham Pise}
+\begin{proof}
+\begin{align*}
+C\T&=\tfrac1{n-1}(\Xc\T\Xc)\T=\tfrac1{n-1}\Xc\T(\Xc\T)\T=\tfrac1{n-1}\Xc\T\Xc=C \by{$(AB)\T=B\T A\T$, $(A\T)\T=A$}\\
+v\T Cv&=\tfrac1{n-1}v\T\Xc\T\Xc v=\tfrac1{n-1}(\Xc v)\T(\Xc v)=\tfrac1{n-1}\|\Xc v\|^2\ge0 \by{$(AB)\T=B\T A\T$, def.\ of $\|\cdot\|$}
+\end{align*}
+The eigenvalues are real by the spectral theorem (Def.~\ref{def:eig}). If $Cv=\lambda v$ with $v\ne0$, then $\lambda\|v\|^2=v\T Cv\ge0$, so $\lambda\ge0$ [multiply $Cv=\lambda v$ by $v\T$].
+\end{proof}
+
+\begin{proposition}[D2, Project 4 Q2: the direction of maximal variance is the top eigenvector]\label{prop:D2}
+The sample variance of the scores $t=\Xc w$ is $w\T Cw$. Maximising $w\T Cw$ subject to $w\T w=1$ gives $Cw=\lambda w$, and the variance along $w$ equals $\lambda$; the maximum is $\lambda_1$, attained at $w_1$.
+\end{proposition}
+\owner{Pratham Pise}{Achintya Shah}
+\begin{proof}
+The scores have mean $\frac1n\one\T\Xc w=0$ because $\one\T\Xc=\one\T X-n\xbar\T=0$ [def.\ of $\xbar$], so their sample variance is $\frac1{n-1}t\T t=\frac1{n-1}w\T\Xc\T\Xc w=w\T Cw$ [def.\ of sample variance; def.\ of $C$]. Form the Lagrangian $\mathcal L(w,\lambda)=w\T Cw-\lambda(w\T w-1)$ [method of Lagrange multipliers].
+\begin{align*}
+\nabla_w\mathcal L&=(C+C\T)w-2\lambda w=2Cw-2\lambda w=0 \by{$\nabla_w (w\T Aw)=(A+A\T)w$; D1}\\
+\Rightarrow\ Cw&=\lambda w,\qquad w\T Cw=\lambda w\T w=\lambda \by{multiply by $w\T$; constraint}
+\end{align*}
+So every constrained critical point is a unit eigenvector, and the objective there equals its eigenvalue; the largest such value is $\lambda_1$. The objective is continuous and the unit sphere is closed and bounded, so the maximum exists [extreme value theorem], and it is a constrained critical point [Lagrange multiplier theorem]. Hence the maximum is $\lambda_1$, at $w_1$. Adding the constraint $w\T w_1=0$ and repeating the argument gives $w_2$ (the extra multiplier is $0$ after multiplying the gradient equation by $w_1\T$), and so on.
+\end{proof}
+
+\begin{proposition}[D3, Project 4 Q3: eigenvectors for different eigenvalues are orthogonal]\label{prop:D3}
+If $A=A\T$, $Av_1=\lambda_1v_1$, $Av_2=\lambda_2v_2$ and $\lambda_1\neq\lambda_2$, then $v_1\T v_2=0$.
+\end{proposition}
+\owner{Achintya Shah}{Tanay Mihani}
+\begin{proof}
+\begin{align*}
+\lambda_1v_1\T v_2=(Av_1)\T v_2=v_1\T A\T v_2=v_1\T Av_2=\lambda_2v_1\T v_2 \by{eigen-equations; $(AB)\T=B\T A\T$; $A\T=A$}
+\end{align*}
+so $(\lambda_1-\lambda_2)v_1\T v_2=0$ and, since $\lambda_1\neq\lambda_2$, $v_1\T v_2=0$ [a product of real numbers is zero only if a factor is zero].
+\end{proof}
+
+\begin{proposition}[D4, Project 4 Q4: eigendecomposition and SVD give the same components]\label{prop:D4}
+If $\Xc=USV\T$ then $C=\frac1{n-1}VS^2V\T$: the right singular vectors are the principal directions and $\lambda_j=s_j^2/(n-1)$. The scores are $\Xc v_j=s_ju_j$.
+\end{proposition}
+\owner{Tanay Mihani}{Pratham Pise}
+\begin{proof}
+\begin{align*}
+\Xc\T\Xc=(USV\T)\T USV\T=VS\T U\T USV\T=VS^2V\T \by{$(ABC)\T=C\T B\T A\T$; $U\T U=I$; $S$ diagonal}
+\end{align*}
+Divide by $n-1$ [def.\ of $C$]. Then $CV=\frac1{n-1}VS^2(V\T V)=V\frac{S^2}{n-1}$ [$V\T V=I$], so column $j$ of $V$ is an eigenvector of $C$ with eigenvalue $s_j^2/(n-1)$ [def.\ of eigenvector, column by column]. Finally $\Xc V=USV\T V=US$, i.e.\ $\Xc v_j=s_ju_j$ [$V\T V=I$].
+\end{proof}
+
+\begin{proposition}[D5, Project 4 Q5: total variance is the trace]\label{prop:D5}
+$\sum_{a=1}^pC_{aa}=\tr(C)=\sum_{j=1}^p\lambda_j$. The explained-variance ratio of component $j$ is $\lambda_j/\sum_l\lambda_l$, and that of the first $k$ components is $\sum_{j\le k}\lambda_j/\tr(C)$.
+\end{proposition}
+\owner{Pratham Pise}{Achintya Shah}
+\begin{proof}
+$\tr(C)=\sum_aC_{aa}$ is the sum of the pixel variances [def.\ of trace; Def.~\ref{def:cov}]. With $C=W\Lambda W\T$ [spectral theorem], $\tr(C)=\tr(W\Lambda W\T)=\tr(\Lambda W\T W)=\tr(\Lambda)=\sum_j\lambda_j$ [cyclic property; $W\T W=I$; def.\ of trace].
+\end{proof}
+\noindent\emph{Consequence used in the code:} the ratio needs only the top-$k$ eigenvalues and the diagonal of $C$, not all $784$ eigenvalues.
+
+\subsection{The score model}\label{sec:derivmodel}
+\begin{proposition}[D6: on the training data the PCA scores are uncorrelated]\label{prop:D6}
+Let $Z=\Xc W_k$. Then $\muh=\frac1nZ\T\one=0$ and $\Sh=\frac1nZ\T Z=\frac{n-1}{n}\Lambda_k$. Consequently
+\[
+d^2(x)=\sum_{j=1}^k\frac{z_j^2}{\hat\sigma_j^2},\qquad \hat\sigma_j^2=\tfrac{n-1}{n}\lambda_j,
+\]
+so $d^2$ splits into one term per principal component.
+\end{proposition}
+\owner{Achintya Shah}{Pratham Pise}
+\begin{proof}
+\begin{align*}
+\muh&=\tfrac1n W_k\T\Xc\T\one=\tfrac1nW_k\T(\one\T\Xc)\T=0 \by{Q1; $\one\T\Xc=0$ (proof of D2)}\\
+\Sh&=\tfrac1n(Z-\one\muh\T)\T(Z-\one\muh\T)=\tfrac1nW_k\T\Xc\T\Xc W_k=\tfrac{n-1}{n}W_k\T CW_k \by{Q1 with $\muh=0$; def.\ of $C$}\\
+&=\tfrac{n-1}{n}W_k\T W\Lambda W\T W_k=\tfrac{n-1}{n}[I_k\ 0]\Lambda[I_k\ 0]\T=\tfrac{n-1}{n}\Lambda_k \by{spectral thm; $W\T W_k=[I_k\ 0]\T$}
+\end{align*}
+$\Sh$ is diagonal, so $\Sh^{-1}=\diag(1/\hat\sigma_j^2)$ and $d^2=z\T\Sh^{-1}z=\sum_jz_j^2/\hat\sigma_j^2$ [inverse of a diagonal matrix; $\muh=0$].
+\end{proof}
+\noindent This is why the proposal speaks of a ``diagonal covariance'': it is not an extra assumption but a theorem. It also helps to explain each flag: the term $z_j^2/\hat\sigma_j^2$ says how much eigen-image $j$ contributes, and in Iteration~3 we will show these terms for real scans.
+
+\begin{proposition}[D7: PCA reconstruction is an orthogonal projection]\label{prop:D7}
+$P=W_kW_k\T$ satisfies $P^2=P$ and $P\T=P$. The reconstruction $\hat x=\xbar+P(x-\xbar)$ is the closest point to $x$ in $\xbar+C(W_k)$, and the residual $\delta=(I-P)(x-\xbar)$ is orthogonal to every column of $W_k$.
+\end{proposition}
+\owner{Pratham Pise}{Tanay Mihani}
+\begin{proof}
+$P^2=W_k(W_k\T W_k)W_k\T=W_kI_kW_k\T=P$ [orthonormal columns]; $P\T=(W_k\T)\T W_k\T=P$ [transpose of a product]. Next, $W_k\T\delta=W_k\T(x-\xbar)-(W_k\T W_k)W_k\T(x-\xbar)=0$ [orthonormal columns]. For any $c\in C(W_k)$, $\|x-\xbar-c\|^2=\|\delta\|^2+\|P(x-\xbar)-c\|^2$ [Pythagoras, since $\delta\perp C(W_k)$ and $P(x-\xbar)-c\in C(W_k)$], which is smallest when $c=P(x-\xbar)$.
+\end{proof}
+
+\begin{proposition}[D8: $d^2$ does not depend on the basis of the PCA subspace]\label{prop:D8}
+If $\tilde W_k=W_kR$ for an orthogonal $R\in\R^{k\times k}$ (for example sign flips, or a rotation inside a repeated eigenspace), the Mahalanobis distance computed from $\tilde W_k$ equals the one computed from $W_k$.
+\end{proposition}
+\owner{Tanay Mihani}{Achintya Shah}
+\begin{proof}
+The new scores are $\tilde z=R\T z$ [$\tilde W_k\T=R\T W_k\T$], so $\tilde{\muh}=R\T\muh$ and $\tilde\Sh=R\T\Sh R$ [linearity of the mean; Q1]. Then $\tilde\Sh^{-1}=R\T\Sh^{-1}R$ [$(ABC)^{-1}=C^{-1}B^{-1}A^{-1}$, $R^{-1}=R\T$], and
+$(\tilde z-\tilde\muh)\T\tilde\Sh^{-1}(\tilde z-\tilde\muh)=(z-\muh)\T RR\T\Sh^{-1}RR\T(z-\muh)=(z-\muh)\T\Sh^{-1}(z-\muh)$ [$RR\T=I$].
+\end{proof}
+\noindent So the sign ambiguity of computed eigenvectors and non-unique eigenvectors (assumption A6) cannot change which scans are flagged.
+
+\begin{remark}[estimated parameters, finite $n$]\label{rem:R1}
+Q3 assumes the true $\mu,\Sigma$. If $\muh,\Sh$ are the MLEs from $n$ independent $\mathcal N(\mu,\Sigma)$ points and $x$ is a new independent point, then $x-\muh\sim\mathcal N\big(0,\tfrac{n+1}{n}\Sigma\big)$ independently of $\Sh$, and Hotelling's $T^2$ result \cite{anderson} gives
+\[
+\frac{n-k}{k(n+1)}\,d^2(x)\sim F_{k,\,n-k}
+\quad\Longrightarrow\quad
+\Pr\big(d^2>\tau_\alpha\big)=1-F_{F_{k,n-k}}\!\Big(\tfrac{(n-k)\tau_\alpha}{k(n+1)}\Big)\ \ge\ \alpha ,
+\]
+where $F_{F_{k,n-k}}$ is the CDF of the $F_{k,n-k}$ distribution. The predicted false-alarm rate is above $\alpha$ and tends to $\alpha$ as $n\to\infty$. We use this result without proof. It also treats $W_k$ as fixed, although we estimate $W_k$ from the same training scans.
+\end{remark}
+\owner{Achintya Shah}{Tanay Mihani}
+
+\begin{remark}[an exact identity we use as a code check]\label{rem:R2}
+With the MLEs, the average training $d^2$ is exactly $k$:
+$\sum_id_i^2=\sum_i\tr\big(\Sh^{-1}(z_i-\muh)(z_i-\muh)\T\big)=\tr(\Sh^{-1}\,n\Sh)=nk$ [a scalar equals its trace; cyclic property; linearity of the trace; Q1].
+\end{remark}
+\owner{Pratham Pise}{Achintya Shah}
+
+% =====================================================================
+\section{Iteration 2 -- Math Questions}\label{sec:iter2q}
+These are the five questions of Project~9. The five Project~4 questions are answered by D1--D5 in Section~\ref{sec:derivpca}, because the later results build on them. Our scores $z$ play the role of the data $x$ in the questions, and the dimension is $k$.
+
+\subsection*{Q1. Log-likelihood and MLEs of $\mu$ and $\Sigma$}
+\owner{Achintya Shah}{Pratham Pise}
+For independent $z_1,\dots,z_n\sim\mathcal N(\mu,\Sigma)$ in $\R^k$ the log-likelihood is [independence: the density of the sample is the product of the densities; the log of a product is a sum; Def.~\ref{def:mvn}]
+\[
+\ell(\mu,\Sigma)=-\tfrac{nk}{2}\log(2\pi)-\tfrac n2\log|\Sigma|-\tfrac12\sum_{i=1}^n(z_i-\mu)\T\Sigma^{-1}(z_i-\mu).
+\]
+\emph{Mean.} Write $\bar z=\frac1n\sum_iz_i$. Adding and subtracting $\bar z$,
+\begin{align*}
+\sum_i(z_i-\mu)\T\Sigma^{-1}(z_i-\mu)&=\sum_i(z_i-\bar z)\T\Sigma^{-1}(z_i-\bar z)+n(\bar z-\mu)\T\Sigma^{-1}(\bar z-\mu) \by{expand; $\textstyle\sum_i(z_i-\bar z)=0$}
+\end{align*}
+The last term is $\ge0$, with equality only at $\mu=\bar z$, because $\Sigma^{-1}$ is PD (Q2). So $\muh=\bar z$ for every $\Sigma$. (Equivalently $\nabla_\mu\ell=\Sigma^{-1}\sum_i(z_i-\mu)=0$.)
+
+\emph{Covariance.} Put $\Sh=\frac1n\sum_i(z_i-\muh)(z_i-\muh)\T$ and assume it is PD ($n>k$, A3). A scalar equals its trace, and the trace is cyclic, so
+\[
+\ell(\muh,\Sigma)=\text{const}-\tfrac n2\big[\log|\Sigma|+\tr(\Sigma^{-1}\Sh)\big].
+\]
+Let $G=\Sh^{1/2}\Sigma^{-1}\Sh^{1/2}$; it is PD with eigenvalues $g_1,\dots,g_k>0$, where $\Sh^{1/2}$ is the symmetric square root built as in Q4. Then $\tr(\Sigma^{-1}\Sh)=\tr(G)=\sum_jg_j$ [cyclic property; trace = sum of eigenvalues, D5] and $\log|\Sigma|=\log|\Sh|-\log|G|=\log|\Sh|-\sum_j\log g_j$ [$|AB|=|A||B|$; determinant = product of eigenvalues]. Hence
+\[
+\log|\Sigma|+\tr(\Sigma^{-1}\Sh)=\log|\Sh|+\sum_{j=1}^k(g_j-\log g_j)\ \ge\ \log|\Sh|+k,
+\]
+because $g-\log g\ge1$ for $g>0$, with equality only at $g=1$ [calculus: the derivative $1-1/g$ is negative for $g<1$ and positive for $g>1$]. Equality holds if and only if all $g_j=1$, i.e.\ $G=I$, i.e.\ $\Sigma=\Sh$. So the global maximum is at
+\[
+\boxed{\ \muh=\frac1n\sum_iz_i,\qquad \Sh=\frac1n\sum_i(z_i-\muh)(z_i-\muh)\T\ }
+\]
+(the gradient route gives the same: $\partial\ell/\partial\Sigma^{-1}=\frac n2\Sigma-\frac n2\Sh=0$). Note the divisor $n$: the MLE divides by $n$, while the sample covariance divides by $n-1$. For our scores this gives $\Sh=\frac{n-1}{n}W_k\T CW_k=\frac{n-1}{n}\Lambda_k$ (D6).
+
+\subsection*{Q2. The Mahalanobis distance is non-negative when $\Sigma$ is PD}
+\owner{Tanay Mihani}{Achintya Shah}
+Let $\Sigma=Q\Gamma Q\T$ with $\gamma_j>0$ [spectral theorem; PD $\Rightarrow$ $\gamma_j=q_j\T\Sigma q_j>0$ for the unit eigenvector $q_j$]. Then $\Sigma^{-1}=Q\Gamma^{-1}Q\T$ [check: $Q\Gamma Q\T Q\Gamma^{-1}Q\T=I$], so for $v=x-\mu$ and $\eta=Q\T v$,
+\[
+d^2(x)=v\T\Sigma^{-1}v=v\T Q\Gamma^{-1}Q\T v=\eta\T\Gamma^{-1}\eta=\sum_{j}\frac{\eta_j^2}{\gamma_j}\ \ge 0
+\]
+[$\Sigma^{-1}=Q\Gamma^{-1}Q\T$; $\eta=Q\T v$; $\Gamma^{-1}$ is diagonal; every term is $\ge0$ because $\gamma_j>0$],
+with equality if and only if $\eta=0$, i.e.\ $v=0$ [$Q$ is invertible]. So $d(x)=\sqrt{d^2(x)}$ is well defined, $d(x)\ge0$, and $d(x)=0$ only at $x=\mu$. If $\Sigma$ is only PSD with some $\gamma_j=0$, $\Sigma^{-1}$ does not exist; this is the singular case of Iteration~3, Q5.
+
+\subsection*{Q3. $d^2=(x-\mu)\T\Sigma^{-1}(x-\mu)\sim\chi^2_k$}
+\owner{Tanay Mihani}{Achintya Shah}
+\textbf{Lemma (affine maps).} If $x\sim\mathcal N(\mu,\Sigma)$ and $A,b$ are fixed, then $Ax+b\sim\mathcal N(A\mu+b,\ A\Sigma A\T)$.
+\emph{Proof.} $M_{Ax+b}(t)=\E e^{t\T(Ax+b)}=e^{t\T b}M_x(A\T t)=\exp\!\big(t\T(A\mu+b)+\tfrac12t\T A\Sigma A\T t\big)$ [def.\ of the MGF; MGF of the MVN, Def.~\ref{def:mvn}], which is the MGF of $\mathcal N(A\mu+b,A\Sigma A\T)$; an MGF determines the distribution [uniqueness theorem for MGFs]. $\square$
+
+Let $\zeta=\Sigma^{-1/2}(x-\mu)$ (the $Z$ of the hint), with the symmetric PD square root of Q4. Then
+\begin{align*}
+\zeta&\sim\mathcal N\big(0,\ \Sigma^{-1/2}\Sigma\Sigma^{-1/2}\big)=\mathcal N(0,I_k) \by{Lemma with $A=\Sigma^{-1/2}$, $b=-\Sigma^{-1/2}\mu$; Q4}\\
+f_\zeta(v)&=(2\pi)^{-k/2}e^{-\frac12 v\T v}=\textstyle\prod_{j=1}^k(2\pi)^{-1/2}e^{-v_j^2/2} \by{MVN density with $|I|=1$; $e^{a+b}=e^ae^b$}
+\end{align*}
+so $\zeta_1,\dots,\zeta_k$ are independent $\mathcal N(0,1)$ [the joint density factorises]. Finally
+\[
+d^2=(x-\mu)\T\Sigma^{-1/2}\Sigma^{-1/2}(x-\mu)=\zeta\T\zeta=\sum_{j=1}^k\zeta_j^2\sim\chi^2_k
+\]
+[$\Sigma^{-1}=\Sigma^{-1/2}\Sigma^{-1/2}$ and $(\Sigma^{-1/2})\T=\Sigma^{-1/2}$, Q4; Def.~\ref{def:chi2}].
+
+\subsection*{Q4. $\Sigma^{-1/2}$ from the eigendecomposition, and its geometry}
+\owner{Pratham Pise}{Tanay Mihani}
+With $\Sigma=Q\Gamma Q\T$ and $\gamma_j>0$, define $\Sigma^{-1/2}=Q\Gamma^{-1/2}Q\T$ with $\Gamma^{-1/2}=\diag(\gamma_j^{-1/2})$. Then
+$(\Sigma^{-1/2})\T=\Sigma^{-1/2}$ [transpose of a product], $\Sigma^{-1/2}\Sigma^{-1/2}=Q\Gamma^{-1/2}(Q\T Q)\Gamma^{-1/2}Q\T=Q\Gamma^{-1}Q\T=\Sigma^{-1}$ [$Q\T Q=I$; Q2], and $\Sigma^{-1/2}\Sigma\Sigma^{-1/2}=Q\Gamma^{-1/2}\Gamma\Gamma^{-1/2}Q\T=QQ\T=I$ [$Q\T Q=I$; diagonal matrices commute; $QQ\T=I$].
+
+\emph{Geometry.} The map $x\mapsto\Sigma^{-1/2}(x-\mu)$ is four moves: subtract $\mu$; rotate into the principal axes ($Q\T$); divide coordinate $j$ by the standard deviation $\sqrt{\gamma_j}$ along that axis ($\Gamma^{-1/2}$); rotate back ($Q$). The contour $\{d^2=c^2\}$ is an ellipsoid with axes along the eigenvectors $q_j$ and half-lengths $c\sqrt{\gamma_j}$, and whitening maps it to the sphere of radius $c$. A point that is unusual along a low-variance direction gets a large $d^2$ even if it is close in Euclidean distance; the 4-point example in Iteration~3 will show this with numbers. In our pipeline PCA has already rotated the data into the principal axes (D6), so whitening reduces to dividing score $j$ by $\hat\sigma_j$.
+
+\subsection*{Q5. A threshold at the $(1-\alpha)$ chi-squared quantile gives false-alarm rate $\alpha$}
+\owner{Tanay Mihani}{Achintya Shah}
+For a normal scan, $d^2\sim\chi^2_k$ (Q3). With $\tau_\alpha=F_{\chi^2_k}^{-1}(1-\alpha)$,
+\[
+\Pr(\text{flag}\mid\text{normal})=\Pr(d^2>\tau_\alpha)=1-F_{\chi^2_k}(\tau_\alpha)=1-(1-\alpha)=\alpha
+\]
+[def.\ of a CDF and of a quantile, Def.~\ref{def:chi2}; $F_{\chi^2_k}$ is continuous, so $\Pr(d^2=\tau_\alpha)=0$]. For $m_0$ independent normal test scans the number of false alarms is $\mathrm{Bin}(m_0,\alpha)$ [sum of independent indicators; Def.~\ref{def:binom}], so the observed rate has mean $\alpha$ and standard error $\sqrt{\alpha(1-\alpha)/m_0}$ [variance of a binomial divided by $m_0^2$]. We call an observed false-alarm rate consistent with $\alpha$ when it is within $3$ standard errors. With estimated parameters, Remark~\ref{rem:R1} gives a larger, finite-$n$ prediction.
+
+% =====================================================================
+\section{The Algorithm as Math}\label{sec:algo}
+The sizes use $n=\realNtrain$ training normals, $p=784$, $k\ll p$, and $m$ scans to score. One operation is one multiply--add.
+
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}c>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{3.3cm}@{}}
+\toprule
+Step & Operation & Sizes & Operations\\\midrule
+1 & $X_{ij}=\text{raw}_{ij}/255$; keep label-0 training images; drop exact duplicates & $X\in\R^{n\times p}$ & $np$\\
+2 & $\xbar=\frac1nX\T\one$ & $\R^p$ & $np$\\
+3 & $\Xc=X-\one\xbar\T$ & $\R^{n\times p}$ & $np$\\
+4 & $C=\frac1{n-1}\Xc\T\Xc$ (D1) & $\R^{p\times p}$ & $np^2$\\
+5 & $C^{(1)}=C$. For $j=1,\dots,k_{\max}$: repeat $w\leftarrow(I-W_{j-1}W_{j-1}\T)C^{(j)}w$, $w\leftarrow w/\|w\|$ until $\|w_{\text{new}}-w\|<\text{tol}$; $\lambda_j=w\T C^{(j)}w$, $w_j=w$; $C^{(j+1)}=C^{(j)}-\lambda_jw_jw_j\T$ (D2, D3) & $w\in\R^p$, $W_{j-1}\in\R^{p\times(j-1)}$ & $\sum_j\big[T_j(p^2+2pj)+2p^2\big]$\\
+6 & $k=\min\{k:\sum_{j\le k}\lambda_j/\tr(C)\ge0.90\}$, with the original $C$ (D5) & scalars & $p+k_{\max}$\\
+7 & $Z=\Xc W_k$ & $\R^{n\times k}$ & $npk$\\
+8 & $\muh=\frac1nZ\T\one$, $\Sh=\frac1n(Z-\one\muh\T)\T(Z-\one\muh\T)$ (Q1, D6) & $\R^k$, $\R^{k\times k}$ & $nk+nk^2$\\
+9 & Cholesky $\Sh=LL\T$ & $L\in\R^{k\times k}$ & $k^3/6$\\
+10 & New scan: $z=W_k\T(x-\xbar)$; solve $L\xi=z-\muh$ by forward substitution; $d^2=\xi\T\xi$ (Q2) & $\R^k$ & $pk+k^2/2+k$ per scan\\
+11 & $\tau_\alpha=F_{\chi^2_k}^{-1}(1-\alpha)$; flag if and only if $d^2>\tau_\alpha$ (Q3, Q5) & scalar & 1 look-up, $m$ comparisons\\
+12 & False-alarm rate, sensitivity, precision; $\mathrm{AUC}=\frac1{m_0m_1}\sum_{a,b}\big[\mathbb{I}\{d^2_{b}>d^2_{a}\}+\frac12\mathbb{I}\{d^2_{b}=d^2_{a}\}\big]$ over normal $a$ and pneumonia $b$ & held-out scans & $m$; AUC $m_0m_1$\\
+\bottomrule
+\end{tabularx}
+\end{center}
+\noindent Here $T_j$ is the number of power iterations for component $j$; the error shrinks like $(\lambda_{j+1}/\lambda_j)^{T_j}$, so components with nearly equal eigenvalues need many iterations. The projection $(I-W_{j-1}W_{j-1}\T)$ removes the directions already found; in exact arithmetic it changes nothing, but it stops rounding errors from building up. Step~6 divides by the trace of the original $C$, not of the deflated one. Step~4 costs $np^2$ operations and Step~5 about $p^2\sum_jT_j$, so Step~5 is the most expensive step whenever $\sum_jT_j>n$; in Iteration~3 we count the iterations $T_j$ on the real data. Steps~7--9 cost almost nothing next to these, because $k\ll p$. Step~10 uses forward substitution instead of an explicit inverse: it costs $k^2/2$ per scan and is more stable. Why $d^2=\xi\T\xi$: $(z-\muh)\T\Sh^{-1}(z-\muh)=(z-\muh)\T L^{-\top}L^{-1}(z-\muh)=\|L^{-1}(z-\muh)\|^2=\|\xi\|^2$ [$\Sh^{-1}=(LL\T)^{-1}=L^{-\top}L^{-1}$].
+
+% =====================================================================
+\section{Data and Simulation}\label{sec:data}
+\subsection{Real data: PneumoniaMNIST}\label{sec:realdesc}
+\textbf{Source.} PneumoniaMNIST from MedMNIST v2 \cite{medmnist}: paediatric chest X-rays from Kermany et al.\ \cite{kermany}, resized to $28\times28$ grey levels, with fixed train, validation and test splits. The instructor approved this dataset for our Project~9 topic. It is loaded by \texttt{src/load\_data.py} from \texttt{data/pneumoniamnist.npz}, which the script downloads from Zenodo (the file is not in Git).
+
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Split & images (rows) & normal ($y=0$) & pneumonia ($y=1$)\\\midrule
+train & $\realTrainN$ & $\realTrainNormal$ & $\realTrainPneu$\\
+validation & $\realValN$ & $\realValNormal$ & $\realValPneu$\\
+test & $\realTestN$ & $\realTestNormal$ & $\realTestPneu$\\\midrule
+total & $\realTotalN$ & & \\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{Rows, columns and types.} Each row is one image. It has $784$ pixel variables, stored as integers $0$--$255$ (\texttt{uint8}) and converted to floats in $[0,1]$, plus one binary categorical label, so the full table has $\realTotalN$ rows and $\realNcols$ columns. \textbf{Missing values:} $\realMissing$. \textbf{Duplicates:} $\realDupTrainNormal$ exact duplicate image among the training normals, and $\realDupCross$ training images that also appear in another split ($\realDupCrossVal$ in validation, $\realDupCrossTest$ in test; $\realDupCrossNormal$ of them normal). \textbf{Mean pixel value (sd)} by class, over all $\realTotalN$ images: normal $\realPixMeanNormal$ ($\realPixStdNormal$), pneumonia $\realPixMeanPneu$ ($\realPixStdPneu$). \textbf{Standardising:} we centre the pixels but do not standardise them. All pixels have the same unit (grey level), and standardising would give pixels that hardly vary as much weight as the pixels that carry the shape of the chest.
+
+\begin{figure}[h]\centering
+\realfig{real_samples}{0.9\textwidth}\\[2pt]
+\realfig{real_mean_hist}{0.95\textwidth}
+\caption{Top: random training images of each class. Bottom: the mean normal and mean pneumonia image, their difference (red: brighter in pneumonia), and the pixel-value histograms.}\label{fig:realdata}
+\end{figure}
+\paragraph{What we see.} The mean pneumonia image is brighter than the mean normal image over both lung fields (red in the difference image). Infected lungs fill with fluid and look whiter on an X-ray, while normal lungs are filled with air and stay dark. The histogram shows the same thing: normal scans have more dark pixels, and pneumonia scans pile up in the light grey range. Pneumonia is the majority class in every split (for example $\realTrainPneu$ of the $\realTrainN$ training images). This matters for precision, but not for the false-alarm rate, because we fit the model on normal scans only and measure false alarms on normal scans only. The $\realDupCross$ images shared between splits are all pneumonia scans in the validation split, which we use neither for fitting nor for measuring detection (in Iteration~3 we measure detection on the test split), so they cannot leak into our results.
+
+\subsection{Simulation Check}\label{sec:simcheck}
+Both simulations live in \texttt{src/simulate.py} and are run by \texttt{src/check\_simulation.py} with the same functions (\texttt{src/methods.py}) that we use on the real data. The true parameters and the training data come from \texttt{np.random.default\_rng(0)}; the extra draws use their own fixed seeds (attacks 1, heavy-tailed data 2, fresh points 3, and $1000+r$ or $2000+r$ for replication $r$).
+
+\paragraph{Simulation A: the multivariate-normal step.} This is the Project~9 model: $k=5$, $n=5000$, true $\Sigma=BB\T+5I$ with $B_{ij}\sim\mathcal N(0,1)$ (drawn first from seed 0), true $\mu=0$, and $50$ ``attacks'' from $\mathcal N(\mu+4\cdot\one,\Sigma)$. We also draw $20{,}000$ fresh normal points from the same truth to measure false alarms on new data.
+
+\begin{center}\small
+\begin{tabular}{@{}crrrrrr@{}}
+\toprule
+$i$ & $\mu_i$ & $\muh_i$ & $\Sigma_{ii}$ & $\Sh_{ii}$ & $\Sigma_{i,i+1}$ & $\Sh_{i,i+1}$\\\midrule
+\rows{simA_table}
+\bottomrule
+\end{tabular}
+\end{center}
+The largest error in units of its standard error is $\simAmuZ$ for $\muh$ and $\simASigZ$ for $\Sh$ (the SE of $\Sh_{ij}$ is $\sqrt{(\Sigma_{ii}\Sigma_{jj}+\Sigma_{ij}^2)/n}$). The mean training $d^2$ equals $k=5$ up to rounding (difference $\simAmeanErr$), as R2 says. False alarms at $\alpha=0.01$: $\simAfarInone$ in-sample and $\simAfarOutone$ on the fresh points; at $\alpha=0.05$: $\simAfarInfive$ and $\simAfarOutfive$. The KS test of $d^2$ against $\chi^2_5$ gives $p=\simAks$. The data whitened with the estimates, $\hat\zeta=\Sh^{-1/2}(x-\muh)$, have $\max|\Cov(\hat\zeta)-I|=\simAwhite$. At $\alpha=0.01$ we flag a fraction $\simAdetone$ of the attacks.
+
+\begin{figure}[h]\centering
+\realfig{simA_d2}{0.92\textwidth}
+\caption{Simulation A: $d^2$ against the $\chi^2_5$ density (left) and quantiles (right). This is what a passing check of Q3 looks like.}\label{fig:simA}
+\end{figure}
+
+\paragraph{Heavy tails (the second check of the Project 9 box).} When we draw the data from a multivariate $t$ distribution with $3$ degrees of freedom and the same scale matrix, the false-alarm rate becomes $\simTfarone$ at $\alpha=0.01$ and $\simTfarfive$ at $\alpha=0.05$, far outside $\alpha\pm3$\,SE, and the QQ plot bends upward in the tail (Figure~\ref{fig:t3}). So the $\chi^2$ threshold works only when the scores are close to normal (assumption A2).
+\begin{figure}[h]\centering
+\realfig{simA_stress_t3}{0.45\textwidth}
+\caption{QQ plot of $d^2$ against $\chi^2_5$ for normal data and for $t_3$ data.}\label{fig:t3}
+\end{figure}
+
+\paragraph{Simulation B: the full pipeline.} ``Images'' with $p=64$ pixels: $x=\mu^\star+W^\star h+\varepsilon$, with $h\sim\mathcal N(0,\diag(9,6,4,2.5,1.5))$, $\varepsilon\sim\mathcal N(0,0.3^2I_{64})$, $W^\star\in\R^{64\times5}$ with orthonormal columns (QR of a Gaussian matrix), and $\mu^\star$ a linear ramp. The true covariance $W^\star\diag(\lambda^\star)W^{\star\top}+0.09I$ has eigenvalues $\lambda^\star_j+0.09$ for $j\le5$ and $0.09$ otherwise, with directions $W^\star$. So the true $k$ is $5$ and, by D6 and Q3, $d^2\sim\chi^2_5$ for normal images. We use $n=2000$ training images, $2000$ normal test images, and $200$ abnormal images whose latent scores are scaled by $2.5$. We choose $k$ with the explained-variance rule of Step~6 but with target $\simBtarget$, because here the five true components carry only $\simBcumTrue$ of the variance; a $90\%$ target would also keep many pure-noise components.
+
+\begin{center}\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$j$ & true $\lambda_j$ & $\hat\lambda_j$ (power iteration) & SE $=\lambda_j\sqrt{2/n}$ & $|\hat\lambda_j-\lambda_j|/$SE & $|\hat w_j\T w_j^\star|$\\\midrule
+\rows{simB_table}
+\bottomrule
+\end{tabular}
+\end{center}
+$\tr(C)=\simBtrC$ (truth $\simBtrTrue$); the rule picks $k=\simBk$, and the first five components explain $\simBcum$ of the variance (truth $\simBcumTrue$). Test false-alarm rate: $\simBfarone$ at $\alpha=0.01$ and $\simBfarfive$ at $\alpha=0.05$. AUC of $d^2$: $\simBauc$.
+
+\textbf{Error against $n$ (the Project 4 box).} We repeat Simulation B for $n$ from $50$ to $5000$, with $40$ replications per size and the same truth:
+\begin{center}\small
+\begin{tabular}{@{}rcc@{}}
+\toprule
+$n$ & $\max_j|\hat\lambda_j-\lambda_j|/\lambda_j$ & $\|\hat P-P^\star\|_F$\\\midrule
+\rows{simB_n_table}
+\bottomrule
+\end{tabular}
+\end{center}
+Both errors shrink like $1/\sqrt n$: the log--log slopes are $\simBslopeLam$ (eigenvalues) and $\simBslopeSub$ (subspace), close to $-\frac12$. So a hundred times more data makes the errors about ten times smaller, as $1/\sqrt n$ predicts.
+
+\begin{figure}[h]\centering
+\realfig{simB_scree_roc}{0.92\textwidth}
+\caption{Simulation B: estimated and true eigenvalues (left); ROC of $d^2$ and of the reconstruction error on the test set (right). The abnormal images differ only inside the PCA subspace, so $d^2$ detects them (AUC $\simBauc$) and the reconstruction error cannot (AUC $\simBaucRec$).}\label{fig:simB}
+\end{figure}
+
+\paragraph{What the simulation confirms, one sentence per result.}
+\begin{itemize}
+\item \textbf{D1:} $C$ is symmetric ($\max|C-C\T|=\simBsymC$) and its smallest eigenvalue is $\simBminEig$, so all eigenvalues are non-negative.
+\item \textbf{D2 and D3:} the sample variance of the scores along $\hat w_1$ equals $\hat\lambda_1$ to $\simBvarDiff$; the computed directions are orthonormal ($\max|\hat W\T\hat W-I|=\simBorthW$) and match the true $W^\star$ (the diagonal of $|\hat W\T W^\star|$ is at least $\simBminAlign$).
+\item \textbf{D4:} $\hat\lambda_j$ equals $s_j^2/(n-1)$ from the SVD to $\simBsvddiff$.
+\item \textbf{D5:} $\tr(C)-\sum_j\lambda_j=\simBtrdiff$ (summing all $64$ eigenvalues from \texttt{eigh}).
+\item \textbf{D6:} the training scores have mean $\simBmuz$ and off-diagonal covariance $\simBoff$, and $\hat\sigma_j^2=\frac{n-1}{n}\lambda_j$ to $\simBdiag$.
+\item \textbf{D7:} $\max|P^2-P|=\simBidem$, $\max|P-P\T|=\simBsym$ and $\max|W_k\T \delta|=\simBorth$.
+\item \textbf{D8:} $d^2$ computed with the library's (sign-flipped) eigenvectors equals ours to $\simBrot$.
+\item \textbf{R2:} the mean training $d^2$ equals $k$ up to rounding ($\simAmeanErr$).
+\item \textbf{Q1:} $\muh$ and $\Sh$ are within $\simAmuZ$ and $\simASigZ$ standard errors of the truth.
+\item \textbf{Q2:} every $d^2$ is $\ge0$, and $\Sh$ has condition number $\simAcond$, so it is safely PD.
+\item \textbf{Q3:} the histogram and QQ plot of $d^2$ follow $\chi^2_5$ (Figure~\ref{fig:simA}); the KS test gives $p=\simAks$.
+\item \textbf{Q4:} the data whitened with $\Sh^{-1/2}$ have identity covariance to $\simAwhite$ and give the same $d^2$ as the Cholesky route to $\simAdtwoWhite$.
+\item \textbf{Q5:} the observed false-alarm rates are within $3$ SE of $\alpha$ in both simulations ($\alpha\pm3$\,SE is $0.01\pm\simAthreeSEone$ and $0.05\pm\simAthreeSEfive$ in Simulation A).
+\end{itemize}
+
+% =====================================================================
+\section{Project Set-Up}\label{sec:setup}
+\textbf{Repository.} \expandafter\url\expandafter{\repourl}\\
+The GitHub repository has the four folders of the handout:
+{\footnotesize
+\begin{verbatim}
+src/      methods.py          one function per algorithm step (my_*), NumPy only
+          simulate.py         simulate_normal, simulate_attacks, simulate_t, simulate_images
+          load_data.py        downloads, loads and describes PneumoniaMNIST
+          check_simulation.py the simulation check (this report) and simulation test (Iteration 3)
+          small_example.py    the 4-point example (Iteration 3)
+          run_real.py         real data: fit, library comparison, assumption checks (Iteration 3)
+          utils.py            the report() comparison helper and the writer for report numbers
+data/     pneumoniamnist.npz  (downloaded by load_data.py, not in Git)
+figures/  every figure in the reports
+docs/     iteration2_report.tex/.pdf, project_plan.xlsx, generated/ (numbers written by
+          the scripts), iteration3_report.tex/.pdf (Iteration 3)
+\end{verbatim}}
+\noindent The files marked (Iteration~3) are added in Iteration~3. The data-loading script and the simulation script are in \texttt{src/}. The data file stays out of Git, and the README explains how to download it. Code in \texttt{src/} imports only \texttt{numpy}, \texttt{matplotlib} and \texttt{scipy.stats} from the allowed list (plus the Python standard library), except that \texttt{scikit-learn}'s \texttt{PCA} is used once as a final comparison in Iteration~3. The scripts write their numbers to \LaTeX{} files in \texttt{docs/generated/}, which this report reads, so every simulation and real-data number in it comes from a script.
+
+\textbf{Overleaf and the Excel plan.} We typed this report in \LaTeX{} in our Overleaf project for Iteration~2, and its PDF is in \texttt{docs/}. The project plan \texttt{docs/project\_plan.xlsx} has four sheets: the task table (task ID, task, owner, checker, status), the timeline, the work items with their estimated hours, and each member's contributions.
+
+\section{Contributions in Iteration 2}\label{sec:contrib}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+Member & Owned & Checked\\\midrule
+Achintya Shah & D3, D6, R1, Q1; algorithm as math (T2.6); real data loading and description (T2.7); repository, Overleaf project and README (T2.10) & D2, D5, D8, R2, Q2, Q3, Q5; assumptions (T2.2); Simulation A (T2.8)\\
+Tanay Mihani & Project leader; notation, definitions and data--math link (T2.1); D1, D4, D8, Q2, Q3, Q5; Excel plan (T2.11) & D3, D7, R1, Q4; T2.6, T2.7, T2.9\\
+Pratham Pise & Assumptions (T2.2); D2, D5, D7, R2, Q4; Simulation A (T2.8); Simulation B (T2.9) & D1, D4, D6, Q1; T2.1, T2.10, T2.11\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\input{common/references}
+\end{document}

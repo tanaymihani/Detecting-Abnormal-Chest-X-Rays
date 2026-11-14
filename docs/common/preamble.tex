@@ -1,0 +1,78 @@
+% Shared preamble of the Iteration 2 and Iteration 3 reports.
+% Every number in the reports comes from docs/generated/*.tex, which the scripts in src/ write.
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,longtable,array,tabularx}
+\usepackage{graphicx}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{pifont}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{microtype}
+\usepackage[colorlinks=true,linkcolor=MidnightBlue,urlcolor=MidnightBlue,citecolor=MidnightBlue]{hyperref}
+\setlist{itemsep=2pt,topsep=3pt}
+\captionsetup{font=small}
+
+% folder with the figures, relative to this document (the Overleaf copy sets it to figures/)
+\providecommand{\figdir}{../figures/}
+% link to the GitHub repository (printed under the title of both reports)
+\providecommand*{\repourl}{https://github.com/tanaymihani/Detecting-Abnormal-Chest-X-Rays}
+
+% ---------------------------------------------------------------- notation
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\one}{\mathbf{1}}
+\newcommand{\T}{^{\top}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\cond}{\operatorname{cond}}
+\newcommand{\xbar}{\bar{x}}
+\newcommand{\Xc}{X_c}
+\newcommand{\muh}{\hat\mu}
+\newcommand{\Sh}{\hat\Sigma}
+\newcommand{\cmark}{\textcolor{ForestGreen}{\ding{51}}}
+\newcommand{\xmark}{\textcolor{BrickRed}{\ding{55}}}
+\newcommand{\by}[1]{&&\text{\footnotesize\color{MidnightBlue}[#1]}}
+\newcommand{\owner}[2]{\par\noindent{\footnotesize\color{gray}Owner: #1 \;\textbar\; checked by: #2}\par\smallskip}
+
+% placeholder shown for a real-data number if src/run_real.py has not been run yet
+\newcommand{\pending}{\text{\colorbox{orange!20}{\scriptsize\texttt{pending}}}}
+% (old interpretation box, kept only so that older drafts still compile)
+\newcommand{\interp}[1]{}
+% figure that is drawn only if the script has produced it
+\newcommand{\realfig}[2]{\IfFileExists{\figdir #1.pdf}{\includegraphics[width=#2]{\figdir #1.pdf}}%
+  {\fbox{\parbox[c][3.2cm][c]{#2}{\centering\small figure \texttt{figures/\detokenize{#1}.pdf}\\ is created by a script in \texttt{src/}}}}}
+\makeatletter
+\newcommand{\rows}[1]{\@@input generated/#1.tex }
+\newcommand{\defrealtab}[3]{\IfFileExists{generated/#2.tex}%
+  {\expandafter\def\csname #1\endcsname{\@@input generated/#2.tex }}%
+  {\expandafter\def\csname #1\endcsname{#3}}}
+\makeatother
+\defrealtab{realFarRows}{real_far_table}{\pending&&&&&&&&&\\}
+\defrealtab{realVariantRows}{real_variant_table}{\pending&&&&&&\\}
+\defrealtab{realKRows}{real_k_table}{\pending&&&&&\\}
+\defrealtab{realNormRows}{real_normality_table}{\pending&&&&\\}
+\defrealtab{realVerifRows}{verif_real}{Real data & all rows & & \pending & \\}
+\defrealtab{smallVerifRows}{verif_small}{Small example & all rows & & \pending & \\}
+
+% numbers written by the scripts (placeholders first, real values override them)
+\input{common/defaults_extra.tex}
+\input{generated/sim_results.tex}
+\input{generated/real_defaults.tex}
+\InputIfFileExists{generated/real_data.tex}{}{}
+\InputIfFileExists{generated/real_results.tex}{}{}
+\InputIfFileExists{generated/small_results.tex}{}{}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{remark}{Remark}
+\renewcommand{\theremark}{R\arabic{remark}}
+
+\hypersetup{pdfauthor={Achintya Shah, Tanay Mihani, Pratham Pise}}
