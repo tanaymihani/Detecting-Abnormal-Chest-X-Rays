@@ -9,9 +9,10 @@ We fit PCA and a multivariate normal distribution to **normal** PneumoniaMNIST c
 | File | Contents |
 |---|---|
 | `docs/iteration2_report.pdf` | Iteration 2, the math foundation: notation, definitions, assumptions, derivations, Iteration 2 math questions, the algorithm, the data description and the simulation check |
+| `docs/iteration3_report.pdf` | Iteration 3: small worked example, from-scratch implementation, simulation test, real-data verification, assumption checks, Iteration 3 math questions and the verification table |
 | `docs/project_plan.xlsx` | Project plan: task table, timeline, effort split and contributions |
 
-The Iteration 3 report (worked example, implementation and verification) is added in Iteration 3.
+Overleaf projects (read-only): [Iteration 2](https://www.overleaf.com/project/6af8b730c678325bec86b31f/share#4c17fbceb622645123fbebe0a51cac4814e760217e24dfe2) and [Iteration 3](https://www.overleaf.com/project/6aff6cd84f78e5f8a55128c2/share#097db751d6f404bc85ea002313b3fb400acb029c4d1cb843).
 
 ## Setup
 
@@ -30,25 +31,32 @@ The data are not in Git. `src/load_data.py` downloads `data/pneumoniamnist.npz` 
 | Command | What it does | Writes |
 |---|---|---|
 | `python src/load_data.py` | downloads and describes the data (Iteration 2) | `docs/generated/real_data.tex`, `figures/real_samples.pdf`, `figures/real_mean_hist.pdf` |
-| `python src/check_simulation.py` | the simulation check: both simulations, the error against n and the heavy-tailed check | `docs/generated/sim*.tex`, `docs/generated/verif_sim.tex`, `figures/sim*.pdf` |
-
-In Iteration 3 we add `src/small_example.py` (the 4-point example) and `src/run_real.py` (the real data and the library comparison).
+| `python src/small_example.py` | the 4-point example, step by step with exact fractions (Iteration 3) | `docs/generated/small_results.tex`, `docs/generated/verif_small.tex` |
+| `python src/check_simulation.py` | the simulation check (Iteration 2), and the simulation test with the error against n and the stress tests (Iteration 3) | `docs/generated/sim*.tex`, `docs/generated/verif_sim.tex`, `figures/sim*.pdf` |
+| `python src/run_real.py` | real data: PCA and the normal model, library comparison, assumption checks (Iteration 3, under a minute) | `docs/generated/real_*.tex`, `docs/generated/verif_real.tex`, `figures/real_*.pdf` |
 
 We keep the printed output of each script next to its numbers, for example:
 
 ```bash
-python src/check_simulation.py > docs/generated/check_simulation_output.txt
+python src/run_real.py > docs/generated/run_real_output.txt
 ```
 
-## Building the report
+`run_real.py` has these options:
+- `--kmax 100`: eigenpairs computed by power iteration
+- `--target 0.90`: explained-variance rule for choosing k
+- `--tol 1e-12`: power-iteration stopping rule
+- `--max-iter 50000`: iteration cap per component
 
-We typed the Iteration 2 report in LaTeX in our Overleaf project for Iteration 2, and its PDF is in `docs/`. Every simulation and real-data number in it is read from `docs/generated/*.tex`, which the scripts write, so none of them is typed by hand.
+## Building the reports
 
-The Overleaf project holds `iteration2_report.tex` in one folder with `common/`, `generated/` and `figures/`, and sets `\newcommand{\figdir}{figures/}` above `\input{common/preamble}`. To build the report from this repository instead, run the scripts first, then compile with LaTeX in `docs/` (run the command twice so the references resolve):
+We typed both reports in LaTeX in Overleaf, one Overleaf project per iteration, and their PDFs are in `docs/`. Every simulation and real-data number in them is read from `docs/generated/*.tex`, which the scripts write. The exact fractions of the worked example are copied from the printed output of `src/small_example.py`, which checks them.
+
+Each Overleaf project holds the report's `.tex` file in one folder with `common/`, `generated/` and `figures/`, and sets `\newcommand{\figdir}{figures/}` above `\input{common/preamble}`. To build the reports from this repository instead, run the scripts first, then compile with LaTeX in `docs/` (run each command twice so the references resolve):
 
 ```bash
 cd docs
 pdflatex iteration2_report.tex
+pdflatex iteration3_report.tex
 ```
 
 ## Files
@@ -56,5 +64,5 @@ pdflatex iteration2_report.tex
 - `src/methods.py`: one `my_*` function per algorithm step, with the equation in the comment above each function.
 - `src/simulate.py`: `simulate_normal` and `simulate_images` take the sample size and the seed, and return the data together with the true parameters. `simulate_attacks` and `simulate_t` draw extra data (attacks, heavy-tailed data) from given parameters.
 - `src/utils.py`: the course `report()` helper, which prints every comparison in the same format, and the writer for the report numbers.
-- `docs/common/`: the LaTeX preamble and the reference list (shared with the Iteration 3 report).
+- `docs/common/`: the LaTeX preamble and the reference list shared by both reports.
 - `docs/generated/`: the numbers, tables and printed outputs written by the scripts.

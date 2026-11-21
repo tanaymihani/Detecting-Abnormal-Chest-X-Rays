@@ -1,0 +1,392 @@
+\documentclass[11pt]{article}
+\input{common/preamble}
+\hypersetup{pdftitle={DS5020 Final Project, Iteration 3: Small Worked Example, From-Scratch Implementation and Verification}}
+
+\title{\textbf{Detecting Abnormal Chest X-Rays with PCA\\ and the Multivariate Normal Distribution}\\[6pt]
+\large DS5020 Final Project, Iteration 3\\
+Small Worked Example, From-Scratch Implementation and Verification}
+\author{Achintya Shah \quad Tanay Mihani \quad Pratham Pise\\[2pt]
+\small DS5020 Intro to Linear Algebra \& Probability, Fall 2026, Dr.\ Fatema Nafa}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-1.5em}
+\begin{center}\small
+\ifx\repourl\empty\else Repository: \expandafter\url\expandafter{\repourl}\\\fi
+Overleaf project (read-only): \url{https://www.overleaf.com/project/6aff6cd84f78e5f8a55128c2/share#097db751d6f404bc85ea002313b3fb400acb029c4d1cb843}\\
+Every simulation and real-data number in this report is printed by a script in \texttt{src/} (Section~\ref{sec:docs}).
+\end{center}
+
+\begin{abstract}\noindent
+In Iteration~2 we derived the method, described PneumoniaMNIST and checked the derivations on simulated data. In this iteration we write the method as code. We work a 4-point example step by step in exact fractions. On two simulations with known truth, our from-scratch code recovers the true parameters within sampling error and agrees with library routines to rounding level. On the real data it also agrees with NumPy and scikit-learn to rounding level, but the chi-squared threshold flags far more normal scans than $\alpha$, because the principal-component scores have heavier tails than a normal distribution and the official test split is shifted from the training split. On raw pixels the anomaly score hardly separates pneumonia from normal scans (AUC $\realAuc$); normalising each image first raises the AUC to $\realAucNorm$.
+\end{abstract}
+
+\setcounter{tocdepth}{1}
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{What We Built in Iteration 2 (Recap)}\label{sec:recap}
+This section repeats only what this report needs. The full statements, proofs and the notation table are in our Iteration~2 report.
+
+\paragraph{The method.} Each PneumoniaMNIST image \cite{medmnist,kermany} is a vector $x\in\R^{p}$, $p=784$. From the $n$ normal training images (rows of $X$) we compute the mean $\xbar$, the centred matrix $\Xc=X-\one\xbar\T$, the covariance $C=\Xc\T\Xc/(n-1)$, and its top eigenpairs $(\lambda_j,w_j)$. A new image gets the scores $z=W_k\T(x-\xbar)\in\R^k$. We fit $\mathcal N(\mu,\Sigma)$ to the training scores by maximum likelihood ($\muh,\Sh$), and flag $x$ when $d^2(x)=(z-\muh)\T\Sh^{-1}(z-\muh)>\tau_\alpha=F^{-1}_{\chi^2_k}(1-\alpha)$. The label $y$ (0 normal, 1 pneumonia) is used only for evaluation. Further symbols: $\hat\sigma_j^2$ is the $j$-th diagonal entry of $\Sh$; $L$ is the Cholesky factor of $\Sh$, and $\Sh=\tilde LD\tilde L\T$ is the square-root-free version with unit lower-triangular $\tilde L$ and diagonal $D$; $\xi$ solves $L\xi=z-\muh$ and $\tilde\xi$ solves $\tilde L\tilde\xi=z-\muh$; $P=W_kW_k\T$; $e(x)=\|(I-P)(x-\xbar)\|^2$ is the reconstruction error; $m_0,m_1$ are the numbers of normal and pneumonia scans scored.
+
+\paragraph{The algorithm (Iteration 2, Section ``The Algorithm as Math'').}
+(1) $X_{ij}=\text{raw}_{ij}/255$, keep label-0 training images, drop exact duplicates; (2) $\xbar=\frac1nX\T\one$; (3) $\Xc=X-\one\xbar\T$; (4) $C=\Xc\T\Xc/(n-1)$; (5) power iteration with deflation for $(\lambda_j,w_j)$, starting from $C^{(1)}=C$ and setting $C^{(j+1)}=C^{(j)}-\lambda_jw_jw_j\T$; (6) $k$ from the explained-variance rule $\sum_{j\le k}\lambda_j/\tr(C)\ge0.90$ with the original $C$; (7) $Z=\Xc W_k$; (8) $\muh=\frac1nZ\T\one$, $\Sh=\frac1n(Z-\one\muh\T)\T(Z-\one\muh\T)$; (9) Cholesky $\Sh=LL\T$; (10) $L\xi=z-\muh$, $d^2=\xi\T\xi$; (11) flag if $d^2>\tau_\alpha$; (12) false-alarm rate, sensitivity, precision, AUC.
+
+\paragraph{Results we use.} These are the Iteration~2 results that the code relies on (background in \cite{strang} for the linear algebra and \cite{anderson} for the multivariate normal).
+\begin{itemize}
+\item \textbf{D1} $C$ is symmetric PSD. \textbf{D2} The direction of maximal variance is the top eigenvector (Lagrange multiplier). \textbf{D3} Eigenvectors of a symmetric matrix for different eigenvalues are orthogonal. \textbf{D4} If $\Xc=USV\T$ then $\lambda_j=s_j^2/(n-1)$ with the same directions. \textbf{D5} $\tr(C)=\sum_j\lambda_j$.
+\item \textbf{D6} On the training data $\muh=0$ and $\Sh=\frac{n-1}{n}\diag(\lambda_1,\dots,\lambda_k)$, so $d^2=\sum_j z_j^2/\hat\sigma_j^2$. \textbf{D7} $P$ is an orthogonal projector and the residual is orthogonal to $C(W_k)$. \textbf{D8} $d^2$ does not change if $W_k$ is replaced by $W_kR$ with $R$ orthogonal (sign flips, rotations).
+\item \textbf{R1} With estimated $\muh,\Sh$ from $n$ points, $\frac{n-k}{k(n+1)}d^2\sim F_{k,n-k}$ for a new normal point (Hotelling \cite{anderson}), so the predicted false-alarm rate is above $\alpha$. \textbf{R2} The mean training $d^2$ is exactly $k$.
+\item \textbf{Q1} The MLEs are $\muh=\bar z$ and $\Sh=\frac1n\sum_i(z_i-\muh)(z_i-\muh)\T$. \textbf{Q2} $d^2\ge0$ when $\Sigma$ is PD. \textbf{Q3} $d^2\sim\chi^2_k$ for a normal point. \textbf{Q4} $\Sigma^{-1/2}=Q\Gamma^{-1/2}Q\T$ whitens the data. \textbf{Q5} The threshold $\tau_\alpha$ gives false-alarm rate $\alpha$, with standard error $\sqrt{\alpha(1-\alpha)/m_0}$ on $m_0$ normal scans.
+\end{itemize}
+
+\paragraph{Assumptions.} \textbf{A1} independent, clean normal training scans; \textbf{A2} multivariate normal scores; \textbf{A3} $\Sh$ positive definite and well conditioned; \textbf{A4} held-out normals come from the training distribution; \textbf{A5} pneumonia changes the scan inside the top-$k$ subspace; \textbf{A6} distinct eigenvalues with $\lambda_k>\lambda_{k+1}$.
+
+\paragraph{The two simulations (same models, parameters and seed as in Iteration 2).} \emph{Simulation A} (Project~9 model): $k=5$, $n=5000$, $\Sigma=BB\T+5I$ with $B_{ij}\sim\mathcal N(0,1)$, $\mu=0$, seed 0; $50$ attacks from $\mathcal N(\mu+4\cdot\one,\Sigma)$ and $20{,}000$ fresh normal points. \emph{Simulation B} (full pipeline): $64$-pixel images $x=\mu^\star+W^\star h+\varepsilon$ with true variances $(9,6,4,2.5,1.5)$, noise sd $0.3$, $n=2000$ training and $2000$ normal test images, $200$ abnormal images with latent scores scaled by $2.5$; the true $k$ is $5$.
+
+% =====================================================================
+\section{Project Leader and Task Table}\label{sec:leader}
+\textbf{Project leader for Iteration 3: Pratham Pise.} The leader checked that every member did part of the math and part of the code, and presents at the check-in. Each part has a second member who checked it, and the work is split so that each member carries the same estimated effort (see the Excel plan).
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}Xlll@{}}
+\toprule
+ID & Task & Owner & Checker & Status\\\midrule
+T3.1 & Small worked example (\S\ref{sec:small}) except Steps 8--10, \texttt{small\_example.py} & Pratham & Tanay & done\\
+T3.2 & PCA functions in \texttt{methods.py} (Steps 2--7) & Tanay & Achintya & done\\
+T3.3 & MVN functions: MLE, Cholesky, Gauss--Jordan, Mahalanobis (Steps 8--10) & Achintya & Pratham & done\\
+T3.4 & Evaluation functions (Steps 11--12) & Pratham & Achintya & done\\
+T3.5 & \texttt{simulate.py}, \texttt{check\_simulation.py}, stress tests (\S\ref{sec:simtest}) & Achintya & Tanay & done\\
+T3.6 & \texttt{run\_real.py}, library comparison (\S\ref{sec:real}) & Achintya & Pratham & done\\
+T3.7 & Assumption checks (\S\ref{sec:assumpcheck}) & Tanay & Pratham & done\\
+T3.8 & Iteration 3 math questions (\S\ref{sec:iter3q}): Q1 (Steps 8--10 of the worked example) Achintya (checked by Tanay), Q2 Pratham (Achintya), Q3 Tanay (Achintya), Q4 Tanay (Achintya), Q5 Tanay (Pratham), PCA questions Tanay (Achintya) & see task & see task & done\\
+T3.9 & Verification table, README, Excel plan (\S\ref{sec:verif}, \S\ref{sec:docs}) & Pratham & Tanay & done\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{Small Worked Example (Step by Step)}\label{sec:small}
+\owner{Pratham Pise (Steps 2--7 and 11, the second-way checks, \texttt{small\_example.py}); Achintya Shah (Steps 8--10, which answer Q1)}{Tanay Mihani}
+We use the tiny input of Question~1 of Project~9 and Project~4: four points in $\R^2$ (``images'' with $p=2$ pixels). We follow the algorithm of Iteration~2 and run every step except the power iteration of Step~5 in exact arithmetic with \texttt{fractions.Fraction}, using the same \texttt{my\_} functions as for the real data. The script \texttt{src/small\_example.py} prints every intermediate matrix (saved in \texttt{docs/generated/small\_example\_output.txt}). After each step we name, in brackets, the Iteration~2 definition or result it uses (listed in Section~\ref{sec:recap}).
+\[
+X=\begin{bmatrix}1&1\\2&3\\3&2\\2&2\end{bmatrix},\qquad
+\text{new points } q_1=(3,3),\ q_2=(3,1).
+\]
+Both new points are at Euclidean distance $\sqrt2$ from the mean, but $q_1$ lies along the correlation of the data and $q_2$ goes against it.
+
+\begin{description}[leftmargin=0pt,style=unboxed,font=\normalfont\bfseries]
+\item[Steps 2--3: mean and centring] (definition of $\xbar$ and $\Xc$). $\xbar=\frac14X\T\one=(2,2)\T$ and
+\[
+\Xc=\begin{bmatrix}-1&-1\\0&1\\1&0\\0&0\end{bmatrix}.
+\]
+The column sums are $0$, the fact used in D2 and D6.
+\item[Step 4: covariance] (D1). $\Xc\T\Xc=\begin{bmatrix}2&1\\1&2\end{bmatrix}$ and $C=\frac13\Xc\T\Xc=\begin{bmatrix}2/3&1/3\\1/3&2/3\end{bmatrix}$, which is symmetric.
+\item[Step 5: eigendecomposition] (D2, D3, D5). The characteristic polynomial is $\det(C-\lambda I)=\lambda^2-\frac43\lambda+\frac13=0$. Its discriminant is $\frac{16}{9}-\frac43=\frac49=(\frac23)^2$, so $\lambda_1=1$ and $\lambda_2=\frac13$. For $v=(a,b)\T$, $(C-I)v=0$ gives $-\frac13a+\frac13b=0$, so $v_1=(1,1)\T$; $(C-\frac13I)v=0$ gives $\frac13a+\frac13b=0$, so $v_2=(1,-1)\T$. The unit vectors are $w_{1,2}=v_{1,2}/\sqrt2$. Checks: $Cv_j=\lambda_jv_j$ holds exactly; $v_1\T v_2=0$ (D3); $\tr(C)=\frac43=\lambda_1+\lambda_2$ (D5); the explained-variance ratios are $\frac34$ and $\frac14$. Projecting the points onto PC1 gives the scores $\Xc w_1=(-2,1,1,0)/\sqrt2$.
+\item[Step 5$'$: SVD route] (D4). The SVD of the $4\times2$ centred matrix is $\Xc=s_1u_1w_1\T+s_2u_2w_2\T$ with
+\[
+s_1=\sqrt3,\quad s_2=1,\quad V=[w_1\ w_2],\quad u_1=\frac{\Xc w_1}{s_1}=\frac{(-2,1,1,0)\T}{\sqrt6},\quad u_2=\frac{\Xc w_2}{s_2}=\frac{(0,-1,1,0)\T}{\sqrt2}.
+\]
+So $s_j^2/(n-1)=1,\frac13=\lambda_j$ and the right singular vectors are the eigenvectors of $C$: both routes give the same components. In floating point, these $s_j$, $U$ and $V$ agree with \texttt{np.linalg.svd} to $\smallSvdSigDiff$, $\smallSvdUDiff$ and $\smallSvdVDiff$ (after aligning signs), and $s_1u_1w_1\T+s_2u_2w_2\T$ rebuilds $\Xc$ to $\smallSvdRec$. Our power iteration agrees with the exact eigenvalues to $\smallLamExactDiff$, and its eigenvectors agree with \texttt{np.linalg.eigh} to $\smallVecDiff$ after aligning signs.
+\item[Steps 6--7: choice of $k$ and scores.] The cumulative explained variance is $\frac34$ for $k=1$ and $1$ for $k=2$, so the $90\%$ rule gives $k=2=p$, and Step~7 only rotates the data onto the principal axes. With $k=p$ this rotation does not change $d^2$ (D8 with the orthogonal $2\times2$ matrix $W$), so to answer Project~9 Q1 directly we fit Steps~8--10 to $X$ itself; check (ii) below repeats them on the scores.
+\item[Step 8: MLE] (Q1). $\muh=(2,2)\T$ and $\Sh=\frac14\Xc\T\Xc=\begin{bmatrix}1/2&1/4\\1/4&1/2\end{bmatrix}=\frac{n-1}{n}C$ exactly.
+\item[Step 9: inverse and Cholesky.] Gauss--Jordan on $[\Sh\mid I]$, with every row operation printed by the script:
+\begin{gather*}
+\left[\begin{array}{cc|cc}\tfrac12&\tfrac14&1&0\\[2pt]\tfrac14&\tfrac12&0&1\end{array}\right]
+\xrightarrow{R_1/\frac12}
+\left[\begin{array}{cc|cc}1&\tfrac12&2&0\\[2pt]\tfrac14&\tfrac12&0&1\end{array}\right]
+\xrightarrow{R_2-\frac14R_1}
+\left[\begin{array}{cc|cc}1&\tfrac12&2&0\\[2pt]0&\tfrac38&-\tfrac12&1\end{array}\right]\\
+\xrightarrow{R_2/\frac38}
+\left[\begin{array}{cc|cc}1&\tfrac12&2&0\\[2pt]0&1&-\tfrac43&\tfrac83\end{array}\right]
+\xrightarrow{R_1-\frac12R_2}
+\left[\begin{array}{cc|cc}1&0&\tfrac83&-\tfrac43\\[2pt]0&1&-\tfrac43&\tfrac83\end{array}\right]
+\end{gather*}
+so $\Sh^{-1}=\begin{bmatrix}8/3&-4/3\\-4/3&8/3\end{bmatrix}$, and $\Sh\Sh^{-1}=I$ exactly. The square-root-free Cholesky $\Sh=\tilde LD\tilde L\T$ gives the unit lower-triangular $\tilde L=\begin{bmatrix}1&0\\1/2&1\end{bmatrix}$ and the diagonal $D=\diag(\frac12,\frac38)$, and $\tilde LD\tilde L\T=\Sh$ exactly. The ordinary Cholesky factor is $L=\tilde LD^{1/2}$; our \texttt{my\_cholesky} matches \texttt{np.linalg.cholesky} exactly (difference $\smallCholDiff$).
+\item[Step 10: Mahalanobis distance] (Q2). With $v=q-\muh$, forward substitution $\tilde L\tilde\xi=v$, then $d^2=\sum_j\tilde\xi_j^2/D_j$:
+\begin{align*}
+q_1:\ v&=(1,1)\T,\ \tilde\xi=(1,\tfrac12)\T,\ d^2=\tfrac{1}{1/2}+\tfrac{1/4}{3/8}=2+\tfrac23=\tfrac83\approx2.667,\\
+q_2:\ v&=(1,-1)\T,\ \tilde\xi=(1,-\tfrac32)\T,\ d^2=2+\tfrac{9/4}{3/8}=2+6=8.
+\end{align*}
+\item[Step 11: threshold] (Q5). For $k=2$, $F_{\chi^2_2}(t)=1-e^{-t/2}$, so $\tau_{0.05}=-2\ln0.05\approx5.9915$. $q_1$ is normal and $q_2$ is flagged.
+\end{description}
+
+\paragraph{Second-way checks.} (i) $v\T\Sh^{-1}v$ with the Gauss--Jordan inverse gives $\frac83$ and $8$. (ii) The eigen route of Q2 of Iteration~2 and D6, $d^2=\sum_j(v\T w_j)^2/\hat\sigma_j^2$ with $\hat\sigma^2=(\frac34,\frac14)$, gives $\frac{2}{3/4}=\frac83$ and $\frac{2}{1/4}=8$. (iii) Substituting back, $\Sh\Sh^{-1}-I$ and $\tilde LD\tilde L\T-\Sh$ are exactly zero, and $Cv=\lambda v$ holds exactly for both eigenpairs. (iv) The floating-point Cholesky route agrees with the exact values: the largest difference is $\smallDtwoDiff$. The largest gap between the three exact routes is $\smallRouteGap$, as Q2 and Q4 of Iteration~2 and D6 predict.
+
+\paragraph{What the example teaches.} The two points are equally far away in Euclidean distance, but $q_2$ moves along the low-variance direction $w_2$ ($\hat\sigma_2^2=\frac14$), so its $d^2$ is three times larger: this is the geometry of Q4 of Iteration~2. With only $k=1$ component, $q_2$ has score $z_1=0$ and $d^2=0$, so it is invisible, while its reconstruction error is $e(q_2)=2$. This is assumption A5 on a small scale, and it is the reason we also report the reconstruction error.
+
+% =====================================================================
+\section{From-Scratch Implementation}\label{sec:impl}
+Each numbered step of the algorithm is its own function in \texttt{src/methods.py}. The functions use NumPy arrays and matrix products only, and the comment above each function gives the equation it computes, with the symbols of this report. The same functions run the small example, both simulations and the real data. \texttt{numpy.linalg}, SciPy and scikit-learn appear only in the check scripts.
+\begin{center}\footnotesize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}Xl@{}}
+\toprule
+Function & Equation & Step\\\midrule
+\texttt{my\_flatten\_scale} & $X_{ij}=\text{raw}_{ij}/255$ & 1\\
+\texttt{my\_center} & $\xbar=\frac1nX\T\one$, $\Xc=X-\one\xbar\T$ & 2--3\\
+\texttt{my\_covariance} & $C=\Xc\T\Xc/(n-1)$ & 4\\
+\texttt{my\_power\_eigs} & $w\leftarrow(I-W_{j-1}W_{j-1}\T)C^{(j)}w/\|\cdot\|$, $\lambda_j=w\T C^{(j)}w$, $C^{(j+1)}=C^{(j)}-\lambda_jw_jw_j\T$ & 5\\
+\texttt{my\_trace}, \texttt{my\_choose\_k} & $\tr(C)$, $\sum_{j\le k}\lambda_j/\tr(C)\ge$ target & 6\\
+\texttt{my\_project}, \texttt{my\_reconstruct} & $Z=(X-\one\xbar\T)W_k$, $\hat x=\xbar+W_kz$ & 7, D7\\
+\texttt{my\_mle} & $\muh=\frac1nZ\T\one$, $\Sh=\frac1n(Z-\one\muh\T)\T(Z-\one\muh\T)$ & 8\\
+\texttt{my\_cholesky}, \texttt{my\_ldl} & $\Sh=LL\T$, $\Sh=\tilde LD\tilde L\T$ & 9\\
+\texttt{my\_inverse} & Gauss--Jordan $[\Sh\mid I]\to[I\mid\Sh^{-1}]$ with partial pivoting & check\\
+\texttt{my\_forward\_sub}, \texttt{my\_mahalanobis2}, \texttt{my\_mahalanobis2\_ldl} & $L\xi=z-\muh$, $d^2=\xi\T\xi$; $\tilde L\tilde\xi=z-\muh$, $d^2=\sum_j\tilde\xi_j^2/D_j$ & 10\\
+\texttt{my\_flag} & $d^2>\tau_\alpha$ & 11\\
+\texttt{my\_rates}, \texttt{my\_auc}, \texttt{my\_roc}, \texttt{my\_confusion\_matrix} & conditional rates; AUC with ties counted $\frac12$ & 12\\
+\texttt{my\_component\_contributions} & $(z_j-\muh_j)^2/\hat\sigma_j^2$ (D6) & explain\\
+\texttt{my\_reconstruction\_error} & $\|(I-P)(x-\xbar)\|^2$ & A5\\
+\bottomrule
+\end{tabularx}
+\end{center}
+Power iteration stops for component $j$ when $\|w_{\text{new}}-w\|<\realTol$, and we re-orthogonalise against the directions already found to stop rounding errors from building up. The $\chi^2$ quantile $\tau_\alpha$ is the one library value the method uses: \texttt{scipy.stats.chi2.ppf} plays the role of a $\chi^2$ table, as in the course starter code. As in Iteration~2, the simulations are functions in \texttt{src/simulate.py}. \texttt{simulate\_normal(d, n, seed)} and \texttt{simulate\_images(n\_train, ..., seed)} take the sample size and the seed and return the data together with the true parameters; \texttt{simulate\_attacks} and \texttt{simulate\_t} draw extra data (attacks, heavy-tailed data) from given parameters.
+
+% =====================================================================
+\section{Simulation Test: Recovering the Known Truth}\label{sec:simtest}
+\subsection{Comparison with the truth and with libraries}
+\textbf{Simulation A.} Against the truth, $\|\muh-\mu\|_2=\simAmuErr$ and $\|\Sh-\Sigma\|_F/\|\Sigma\|_F=\simASigRel$; the largest errors are $\simAmuZ$ and $\simASigZ$ standard errors, so they are sampling error, within $3$ SE. Against NumPy, the from-scratch Cholesky factor matches \texttt{np.linalg.cholesky} to $\simALdiff$, the Gauss--Jordan inverse matches \texttt{np.linalg.inv} to $\simAinvdiff$, and $d^2$ matches the \texttt{inv}-based formula to $\simAdiffdtwo$ (all three are the largest absolute differences). These are rounding-level differences, because both sides compute the same formula in double precision. The pass criteria of the Project~9 box hold: agreement with NumPy is below $10^{-8}$, the in-sample false-alarm rate at $\alpha=0.01$ is $\simAfarInone$, inside $0.01\pm\simAthreeSEone$, and the QQ plot of $d^2$ lies on the line (Figure~\ref{fig:simA}, KS $p=\simAks$).
+
+\textbf{Simulation B.} The power-iteration eigenvalues match \texttt{eigh} to $\simBlamdiff$ and the sign-aligned eigenvectors to $\simBvecdiff$. Against the truth, every $\hat\lambda_j$ is within $\simBmaxZ$ standard errors and the recovered directions match $W^\star$ (smallest $|\hat w_j\T w_j^\star|=\simBminAlign$). The iterations needed for components 1--6 were $\simBits$: the sixth is a noise component whose eigenvalue is almost equal to the next one, so it converges slowly (A6).
+
+\begin{figure}[h]\centering
+\realfig{simA_d2}{0.92\textwidth}
+\caption{Simulation A: $d^2$ against the $\chi^2_5$ density (left) and quantiles (right). This is what a passing check of Q3 looks like.}\label{fig:simA}
+\end{figure}
+
+\begin{figure}[h]\centering
+\realfig{simB_scree_roc}{0.92\textwidth}
+\caption{Simulation B: estimated and true eigenvalues (left); ROC of $d^2$ and of the reconstruction error on the test set (right). The abnormal images differ only inside the PCA subspace, so $d^2$ detects them (AUC $\simBauc$) and the reconstruction error cannot (AUC $\simBaucRec$). This is the opposite of the small example with $k=1$, where $q_2$ lay outside the subspace.}\label{fig:simB}
+\end{figure}
+
+\subsection{Error against the sample size}
+We repeat each simulation for five sample sizes from $50$ to $5000$, with $200$ (Simulation A) or $40$ (Simulation B) replications per size and the same truth. Each value is the mean over the replications.
+\begin{center}\small
+\begin{minipage}{\linewidth}\centering
+\textit{Simulation A}\\[2pt]
+\begin{tabular}{@{}rcccc@{}}
+\toprule
+$n$ & $\|\muh-\mu\|_2$ & $\|\Sh-\Sigma\|_F/\|\Sigma\|_F$ & observed FAR, $\alpha=0.05$ & Hotelling prediction (R1)\\\midrule
+\rows{simA_n_table}
+\bottomrule
+\end{tabular}
+\end{minipage}\\[8pt]
+\begin{minipage}{\linewidth}\centering
+\textit{Simulation B}\\[2pt]
+\begin{tabular}{@{}rcc@{}}
+\toprule
+$n$ & $\max_j\frac{|\hat\lambda_j-\lambda_j|}{\lambda_j}$ & $\|\hat P-P^\star\|_F$\\\midrule
+\rows{simB_n_table}
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+The fitted log--log slopes are $\simAslopeMu$ ($\muh$), $\simAslopeSig$ ($\Sh$), $\simBslopeLam$ (eigenvalues) and $\simBslopeSub$ (subspace), all close to $-\frac12$: the errors shrink like $1/\sqrt n$. The right panel of Figure~\ref{fig:errn} shows the small-sample effect of Remark R1: with $n=50$ training points the false-alarm rate at $\alpha=0.05$ is $\simAfarFifty$, far above $\alpha$, and R1 predicts $\simAhotFifty$; at $n=5000$ both are close to $\alpha$ ($\simAfarFiveK$ and $\simAhotFiveK$).
+
+\begin{figure}[h]\centering
+\realfig{sim_error_vs_n}{0.92\textwidth}
+\caption{Left: error against the truth on log--log axes, with a slope $-\frac12$ reference line. Right: observed false-alarm rate on fresh data against the Hotelling prediction of R1.}\label{fig:errn}
+\end{figure}
+
+\subsection{Stress tests: breaking assumptions on purpose}
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Heavy tails (A2 broken).} We draw the data from a multivariate $t_3$ distribution with the same scale matrix. The false-alarm rate becomes $\simTfarone$ at $\alpha=0.01$ and $\simTfarfive$ at $\alpha=0.05$, far outside $\alpha\pm3$\,SE, and the QQ plot bends upward in the tail (Figure~\ref{fig:t3}). So the $\chi^2$ threshold works only when the scores are close to normal.
+\item \textbf{Singular covariance (A3 broken, Q5).} Appending an exact copy of feature 1 makes $\cond(\Sh)=\simAcondDup$ (against $\simAcond$ before), and \texttt{my\_cholesky} stops with ``\simAcholMsg''. A near-copy (noise $10^{-6}$) gives $\cond=\simAcondNear$, and \texttt{my\_cholesky} \simAcholNear, but $d^2$ along that direction is driven by the $10^{-6}$ noise.
+\item \textbf{Equal eigenvalues (A6 broken).} With true variances $(9,6,4,2,2)$, $\hat\lambda_4-\hat\lambda_5=\simEgap$, power iteration for PC4 needs $\simEits$ iterations, and PC4 and PC5 are mixed: $|\hat W\T W^\star|$ on that block is $[\simEalign]$. Still, $d^2$ computed with our basis, the library basis, and a basis rotated by $0.7$\,rad inside the PC4--PC5 plane agree to $\simEdtwo$, exactly as D8 says.
+\item \textbf{Rescaling one pixel.} Multiplying pixel 1 by $1000$ makes $\lambda_1=\simSlam$, and the first entry of $w_1$ becomes $\simSload$ in absolute value: PC1 becomes that pixel alone. All our pixels share one unit (grey level), so we centre them but do not rescale them.
+\end{enumerate}
+\begin{figure}[h]\centering
+\realfig{simA_stress_t3}{0.45\textwidth}
+\caption{QQ plot of $d^2$ against $\chi^2_5$ for normal data and for $t_3$ data.}\label{fig:t3}
+\end{figure}
+
+% =====================================================================
+\section{Real Data: Results and Library Comparison}\label{sec:real}
+\subsection{Cleaning (every step recorded)}
+\begin{enumerate}[leftmargin=*]
+\item Pixel values are divided by $255$ and each image is flattened row by row into a $784$-vector. The number of missing values is $\realMissing$.
+\item The training set is the label-0 images of the official train split: $\realNtrainRaw$ images, minus $\realDupRemoved$ exact duplicate, leaves $n=\realNtrain$.
+\item No pneumonia scans are used for fitting or for choosing $k$. False alarms are measured on the $\realHeldNormalN$ held-out normals (validation and test; $\realTestNormalN$ of them in test), and detection on the $\realTestPneuN$ pneumonia scans of the test split. The validation pneumonia scans, which include the $\realDupCross$ images that also occur in the train split, are not used.
+\item Pixels are centred, not standardised (PCA question 4 below).
+\item The dataset, the simulation models, the parameter values and the seed are the same as in Iteration~2.
+\end{enumerate}
+
+\subsection{PCA}
+Power iteration computed $\realKmax$ eigenpairs of the $784\times784$ covariance in about $\realPowerSec$\,s (median $\realItsMed$ iterations, maximum $\realItsMax$). In total $\sum_jT_j=\realItsSum$ iterations, so Step~5 cost about $\realOpsFive$ operations against $\realOpsFour$ for forming $C$ in Step~4: as Iteration~2 predicted, power iteration, not the covariance, is the expensive step here. $\tr(C)=\realTrC$, and the cumulative explained variance is $\realCumOne$ (1 PC), $\realCumFive$ (5), $\realCumTen$ (10) and $\realCumTwenty$ (20). The rule of Step~6 with target $\realTarget$ gives \textbf{$k=\realK$} ($\realCumK$ of the variance).
+
+\textbf{Library comparison.} All comparisons are printed by the course helper \texttt{report()}, and the printed output is saved in \texttt{run\_real\_output.txt} in the folder \texttt{docs/generated/}. For the $k$ components we use, the eigenvalues agree with \texttt{np.linalg.eigh} to a relative error of $\realLamRel$ (all $\realKmax$: $\realLamRelAll$), the sign-aligned eigenvectors to $\realVecDiffK$, and the subspace to $\|\hat W_k\hat W_k\T-V_kV_k\T\|_F=\realSubDiff$, where $V_k$ holds the first $k$ eigenvectors from \texttt{eigh}. The residual is $\max_j\|C\hat w_j-\hat\lambda_j\hat w_j\|/\hat\lambda_1=\realResid$, and the SVD route (D4) agrees to $\realSvdDiff$. Against scikit-learn's \texttt{PCA} (exact solver) the first ten components and eigenvalues agree to $\realSkDiff$.
+
+\textbf{Why the differences have this size.} The eigenvalue and SVD differences are rounding error: unit round-off is about $1.1\times10^{-16}$ and the eigenvalues are of order one. The eigenvectors agree less closely because power iteration stops when a step changes $w$ by less than $\realTol$. Near the end, each step shrinks the error by the factor $\lambda_{j+1}/\lambda_j$, so the error left in $w_j$ is about $\realTol\times\lambda_{j+1}/(\lambda_j-\lambda_{j+1})$. That is largest for the component with the closest next eigenvalue ($j=\realRatioMaxJ$, ratio $\realRatioMax$), and it is still far below $10^{-8}$. Signs are a convention: if $Cw=\lambda w$ then $C(-w)=\lambda(-w)$, so before comparing we multiply each of our vectors by $\operatorname{sign}(\hat w_j\T w_j^{\rm lib})$; by D8 the sign never changes $d^2$.
+
+\begin{figure}[h]\centering
+\realfig{real_scree}{0.9\textwidth}\\[2pt]
+\realfig{real_eigenimages}{0.95\textwidth}
+\caption{Scree plot and cumulative explained variance (top). The mean image and the first eight eigen-images (bottom; red and blue are positive and negative loadings).}\label{fig:realpca}
+\end{figure}
+\paragraph{What we see.} PC1 has the same sign over the whole image and is strongest near the borders, so it measures the overall brightness (exposure) of a scan, including the dark frame that some scans have. PC2 contrasts the top corners (the shoulders) with the sides of the chest, so it picks up where the chest sits in the frame and how large it is. PC3 loads most strongly on the top edge of the image (the shoulders and neck) and, with the same sign but more weakly, on both lung fields, while the outer edges have the opposite sign. The spectrum has no clear elbow: on the log scale the eigenvalues fall quickly at first and then decay slowly along an almost straight line, so the scree plot alone does not pick one $k$. We therefore keep the rule we fixed before looking at the results, which gives $k=\realK$ with $\realCumK$ of the variance. The scree plot supports this choice, because every component after the red line adds only a small share, and the sensitivity-to-$k$ analysis below shows what changes if we move $k$.
+
+\subsection{Score model, thresholds and detection}\label{sec:thresholds}
+On the training scores the off-diagonal entries of $\Sh$ are $\realOff$ relative to $\hat\sigma_1^2$, and $|\hat\sigma_j^2-\frac{n-1}{n}\lambda_j|\le\realDiagDiff$, as D6 says. $\cond(\Sh)=\realCondK$. The mean training $d^2$ equals $k$ up to rounding (difference $\realMeanErr$), as R2 says. Against NumPy: Cholesky $\realLdiff$, inverse (relative) $\realInvRel$, and $d^2$ on the test set (relative) $\realDtwoRel$. The Cholesky and inverse differences are extremely small because $\Sh$ is diagonal up to $\realOff$ (D6): on the diagonal both routes compute the same square roots and reciprocals, and they differ only in the tiny off-diagonal entries.
+
+\begin{center}\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}cccccccccc@{}}
+\toprule
+$\alpha$ & $\tau_\alpha$ & pred.\ ($\chi^2$) & pred.\ (R1) & FAR train & FAR val & FAR test & FAR held-out & sensitivity & precision\\\midrule
+\realFarRows
+\bottomrule
+\end{tabular}
+\end{center}
+Confusion matrices on the test split (rows: true normal, true pneumonia; columns: not flagged, flagged):
+\[
+\alpha=0.01:\ \begin{bmatrix}\realTNone&\realFPone\\\realFNone&\realTPone\end{bmatrix},\qquad
+\alpha=0.05:\ \begin{bmatrix}\realTNfive&\realFPfive\\\realFNfive&\realTPfive\end{bmatrix}.
+\]
+Three standard errors of the held-out false-alarm rate are $\realThreeSEheldone$ ($\alpha=0.01$) and $\realThreeSEheldfive$ ($\alpha=0.05$). AUC on the test split: $\realAuc$ for $d^2$ and $\realAucRec$ for the reconstruction error.
+
+\begin{figure}[h]\centering
+\realfig{real_roc_scores}{0.92\textwidth}
+\caption{ROC curves on the test split with the two operating points $\alpha=0.01$ and $0.05$ (left); distribution of $d^2$ for test normal and test pneumonia scans, with the $\chi^2_k$ density (right).}\label{fig:realroc}
+\end{figure}
+\paragraph{What we see.} The observed false-alarm rates are far outside $\alpha\pm3$\,SE, and far above the R1 prediction too: at $\alpha=0.01$ we flag $\realFarHeldone$ of the held-out normals where R1 predicts $\realHotone$, and at $\alpha=0.05$ we flag $\realFarHeldfive$ where R1 predicts $\realHotfive$. Even the training normals, which the model was fitted on, are flagged at a rate of $\realFarTrainone$ when $\alpha=0.01$, about $\realFarRatioone$ times $\alpha$. So the threshold is wrong before any new data come in: the training $d^2$ has a much heavier upper tail than $\chi^2_k$, which is assumption A2 failing (Section~\ref{sec:assumpcheck}). The test normals are flagged even more often than the validation normals ($\realFarTestone$ against $\realFarValone$ at $\alpha=0.01$), which points to a shift between the training split and the test split (A4). Detection is weak: at $\alpha=0.05$ the sensitivity is $\realSensfive$ and the precision $\realPrecfive$, and the AUC of $d^2$ is only $\realAuc$, close to guessing. The reconstruction error does even worse (AUC $\realAucRec$, below one half). This means pneumonia scans are reconstructed slightly better than normal scans. One possible reason is that the haze of pneumonia makes the lungs smoother, so it does not leave the large residual that the reconstruction error looks for. The precision is also below the share of pneumonia scans in the test split ($\realPneuShare$), so on raw pixels a flag tells us almost nothing about pneumonia. On raw pixels the top components describe exposure and position much more than disease.
+
+\paragraph{Variant: per-image intensity normalisation.} The Project~9 box asks for results with and without a transform of the features (a log transform of the hold times for the keystroke data). Our analogue is to standardise each image to mean $0$ and standard deviation $1$ before PCA, which removes differences in exposure and contrast between scans. The same rule then gives $k=\realKnorm$. False alarms are on the held-out normals and sensitivity on the test pneumonia scans.
+\begin{center}\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Input & $k$ & FAR ($0.01$) & sens.\ ($0.01$) & FAR ($0.05$) & sens.\ ($0.05$) & AUC\\\midrule
+\realVariantRows
+\bottomrule
+\end{tabular}
+\end{center}
+Normalising each image raises the AUC from $\realAuc$ to $\realAucNorm$ and raises the sensitivity at both thresholds, which suggests that exposure differences hide the disease on raw pixels. The false-alarm rates stay far above $\alpha$, so the normalisation improves detection but not calibration (more in Q4 below).
+
+\paragraph{Sensitivity to $k$.} False alarms are measured on the held-out normals and sensitivity on the test pneumonia scans, at $\alpha=0.05$. The best AUC is $\realBestAuc$, at $k=\realBestKauc$.
+\begin{center}\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$k$ & explained var. & predicted FAR (R1) & observed FAR & sensitivity & AUC\\\midrule
+\realKRows
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{figure}[h]\centering
+\realfig{real_k_sensitivity}{0.9\textwidth}
+\caption{Sensitivity to $k$ at $\alpha=0.05$: observed false-alarm rate on the held-out normals against the Hotelling prediction of R1 (left); sensitivity on the test pneumonia scans and AUC (right).}\label{fig:ksens}
+\end{figure}
+\paragraph{What we see.} False alarms grow steadily with $k$ (table and Figure~\ref{fig:ksens}, left). Each extra component adds a term $z_j^2/\hat\sigma_j^2$ with a small $\hat\sigma_j^2$, and most of these later components fail the normality test (Figure~\ref{fig:qqall}), so the tail of $d^2$ gets heavier. The Hotelling prediction also grows with $k$, through the finite-$n$ effect of R1, but much more slowly than what we observe. Detection does not keep up: the AUC peaks at $k=\realBestKauc$ ($\realBestAuc$) and is below one half for the smallest $k$, where the first components (exposure and position) make pneumonia scans look more typical than normal ones. No $k$ gives a false-alarm rate near $\alpha$ together with useful detection, so we would not deploy raw-pixel PCA as it is. If we had to pick, $k=\realBestKauc$ has the best AUC and fewer false alarms than $k=\realK$, but the per-image normalised variant (AUC $\realAucNorm$) is a better starting point than any $k$ on raw pixels.
+
+\paragraph{Explainability.} Because $\Sh$ is diagonal (D6), $d^2=\sum_j(z_j-\muh_j)^2/\hat\sigma_j^2$, and each term says how much one eigen-image contributes. Figure~\ref{fig:explain} shows the three test pneumonia scans with the largest $d^2$. The first has a dark corner, a framing artefact, while in the other two one lung field is much whiter than the other, which is what pneumonia looks like. In all three, most of $d^2$ comes from higher components: PC1--PC3 give only \realExplainLowShare{} of their $d^2$. Averaged over all test pneumonia scans, the largest shares come from \realTopContrib, so no single eigen-image carries the decision. These single high components should be read with care, because many neighbouring eigenvalues are within sampling error of each other (Section~\ref{sec:assumpcheck}).
+\begin{figure}[h]\centering
+\realfig{real_explain}{0.92\textwidth}
+\caption{The three test pneumonia scans with the largest $d^2$: the image, its rank-$k$ reconstruction, the residual, and the contribution of each component to $d^2$.}\label{fig:explain}
+\end{figure}
+
+% =====================================================================
+\section{Checking the Assumptions}\label{sec:assumpcheck}
+\paragraph{On the simulated data first.} The assumptions hold there by construction, so these checks show what passing looks like. \textbf{A1}: Simulation A has $\simAdup$ repeated rows and Simulation B $\simBdup$. \textbf{A2}: the QQ plot of $d^2$ is on the line and the KS test gives $p=\simAks$ (Figure~\ref{fig:simA}). \textbf{A3}: $\cond(\Sh)=\simAcond$. \textbf{A4}: the two-sample KS test of training $d^2$ against fresh $d^2$ gives $p=\simAksTwo$, and the fresh false-alarm rate at $\alpha=0.05$ is $\simAfarOutfive$. \textbf{A5}: when the anomaly lies inside the subspace, $d^2$ has AUC $\simBauc$. \textbf{A6}: the largest ratio $\lambda_{j+1}/\lambda_j$ for $j\le5$ is $\simBratioMax$, and the first five components converge in few iterations ($\simBitsFive$). The stress tests in Section~\ref{sec:simtest} show what failure looks like for A2, A3 and A6.
+
+\paragraph{On the real data.}
+\begin{itemize}
+\item \textbf{A1 (clean, independent normals).} $\realDupRemoved$ exact duplicate removed; $\realDupCross$ training images also occur in another split ($\realDupCrossVal$ in validation, $\realDupCrossTest$ in test, $\realDupCrossNormal$ of them normal).
+\item \textbf{A2 (normal scores).} KS test of training $d^2$ against $\chi^2_k$: $p=\realKsTrain$; held-out normals: $p=\realKsHeld$. The 99th percentile of training $d^2$ is $\realQnine$ against $\tau_{0.01}=\realTauone$. D'Agostino tests reject normality for $\realNormRej$ of the $\realK$ components at the 1\% level (largest $|$skewness$|$ $\realSkewMax$, largest excess kurtosis $\realKurtMax$; least normal: PC $\realWorstPCs$).
+\item \textbf{A3 (well-conditioned $\Sh$).} $\cond(\Sh)=\realCondK$ in $k$ dimensions, against $\cond=\realCondFull$ for the full $784\times784$ covariance ($\lambda_{\max}=\realLamMax$, $\lambda_{\min}=\realLamMin$).
+\item \textbf{A4 (no shift).} Two-sample KS test of training against held-out normal $d^2$: $p=\realKsTwo$. Split by source: $p=\realKsTwoVal$ against validation normals and $p=\realKsTwoTest$ against test normals. Median $d^2$: $\realMedTrain$ (train), $\realMedVal$ (validation), $\realMedTest$ (test).
+\item \textbf{A5 and A6.} AUC of $d^2$ and of the reconstruction error in Section~\ref{sec:thresholds}; $\max_{j\le k}\lambda_{j+1}/\lambda_j=\realRatioMax$ (at $j=\realRatioMaxJ$).
+\end{itemize}
+\begin{center}\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Component & $\hat\lambda_j$ & skewness & excess kurtosis & D'Agostino $p$\\\midrule
+\realNormRows
+\bottomrule
+\end{tabular}
+\captionof{table}{Normality of the first ten score components (all $k$ are in Figure~\ref{fig:qqall}).}\label{tab:normality}
+
+\realfig{real_qq}{0.95\textwidth}
+\captionof{figure}{QQ plots on the real data: training and held-out normal $d^2$ against $\chi^2_k$ (left), and the standardised scores of PC1--PC4 against $\mathcal N(0,1)$.}\label{fig:realqq}
+\end{center}
+\paragraph{What we found.} A1 holds as far as we can check: we removed $\realDupRemoved$ exact duplicate, and the images shared between splits are pneumonia scans in the validation split, which we never use. The data have no patient IDs, so we cannot check for different scans of the same patient. A3 holds after PCA truncation: $\cond(\Sh)=\realCondK$, compared with $\realCondFull$ for the full pixel covariance. A6 holds numerically: the largest ratio $\lambda_{j+1}/\lambda_j$ for $j\le k$ is $\realRatioMax$, and power iteration still reached the library answer for every component. Statistically it is weaker: $\realNclose$ of the $\realK$ ratios are within one sampling standard error of an eigenvalue ($\lambda_j\sqrt{2/n}$, a relative $\realEigSE$), including $\lambda_{k+1}/\lambda_k=\realRatioKk$. So single high-order components would change from sample to sample, while $d^2$ depends only on the subspace they span (D8). A2 fails clearly: the KS test rejects $d^2\sim\chi^2_k$ with $p=\realKsTrain$ on the training normals, $\realNormRej$ of the $\realK$ score components fail the D'Agostino test, and the 99th percentile of the training $d^2$ is $\realQnine$ while $\tau_{0.01}=\realTauone$. A4 fails for the test split, and we find no shift for the validation split: the two-sample KS test gives $p=\realKsTwoVal$ for training against the $\realValNormal$ validation normals and $p=\realKsTwoTest$ for training against the test normals, and the median $d^2$ of the test normals ($\realMedTest$) is well above that of the training normals ($\realMedTrain$). A5 fails as well: on raw pixels neither $d^2$ (AUC $\realAuc$) nor the reconstruction error (AUC $\realAucRec$) separates pneumonia from normal scans.
+
+% =====================================================================
+\section{Iteration 3 -- Math Questions}\label{sec:iter3q}
+These are the five questions of Project~9; the PCA questions of Project~4 follow at the end.
+
+\subsection*{Q1. Four points in $\R^2$: $\muh$, $\Sh$, $\Sh^{-1}$ and the Mahalanobis distance of a new point}
+\owner{Achintya Shah}{Tanay Mihani}
+Steps 8--10 of the worked example (Section~\ref{sec:small}) answer this question in full: $\muh=(2,2)\T$, $\Sh=\begin{bmatrix}1/2&1/4\\1/4&1/2\end{bmatrix}$, $\Sh^{-1}=\begin{bmatrix}8/3&-4/3\\-4/3&8/3\end{bmatrix}$, $d^2(3,3)=\frac83$ and $d^2(3,1)=8$, each confirmed four ways.
+
+\subsection*{Q2. Inverse and Cholesky solve from scratch, compared with NumPy}
+\owner{Pratham Pise}{Achintya Shah}
+\texttt{my\_inverse} is Gauss--Jordan elimination with partial pivoting. \texttt{my\_cholesky} computes
+\[
+L_{jj}=\Big(\Sh_{jj}-\sum_{l<j}L_{jl}^2\Big)^{1/2},\qquad L_{ij}=\Big(\Sh_{ij}-\sum_{l<j}L_{il}L_{jl}\Big)\Big/L_{jj}\quad(i>j),
+\]
+and \texttt{my\_mahalanobis2} solves $L\xi=z-\muh$ by forward substitution, so no inverse is ever formed. Differences from NumPy: small example $\smallCholDiff$; Simulation A (largest absolute differences): $L$ $\simALdiff$, $\Sh^{-1}$ $\simAinvdiff$, $d^2$ $\simAdiffdtwo$; real data: $L$ $\realLdiff$, $\Sh^{-1}$ (relative) $\realInvRel$, $d^2$ (relative) $\realDtwoRel$. These are rounding-level differences: both sides compute the same formula in double precision (unit round-off $1.1\times10^{-16}$), and the error bound grows with $\cond(\Sh)$. We prefer the Cholesky solve: it costs about $k^3/6$ multiply--adds once and $k^2/2$ per scan, against about $k^3$ for an inverse, and it is more stable.
+
+\subsection*{Q3. QQ plot of $d^2$ against $\chi^2_k$}
+\owner{Tanay Mihani}{Achintya Shah}
+Simulation: Figure~\ref{fig:simA}, on the line, KS $p=\simAks$. Real data: left panel of Figure~\ref{fig:realqq}; KS $p=\realKsTrain$ (train) and $\realKsHeld$ (held-out normals).
+\paragraph{Is the fit good?} No. In the bulk the training $d^2$ values lie below the line: their median is $\realMedTrain$, while the median of $\chi^2_{\realK}$ is $\realChiMed$. In the upper tail they bend far above it (the 99th percentile is $\realQnine$ against $\tau_{0.01}=\realTauone$). So $d^2$ is more spread out than $\chi^2_k$ on both sides, and $\tau_{0.01}$ lies in that upper tail, which is why so many normal scans are flagged. The held-out normals lie even higher in the tail, as the A4 check shows.
+
+\subsection*{Q4. Normality of each feature}
+\owner{Tanay Mihani}{Achintya Shah}
+The features of our model are the $k$ PC scores, so we test those. Raw pixels are bounded in $[0,1]$ and some pile up at $0$ (the dark frame of some scans, visible in the pixel histogram of Iteration~2), so they cannot be exactly normal; a linear combination of many pixels tends towards normality (a central-limit effect), so the scores are the fair test. Figure~\ref{fig:qqall} has a QQ plot for every one of the $k$ scores, Table~\ref{tab:normality} the statistics of the first ten, and the D'Agostino test is run on all of them.
+\begin{figure}[h]\centering
+\realfig{real_qq_all}{\textwidth}
+\caption{QQ plot of every standardised score component against $\mathcal N(0,1)$ (horizontal axis: normal quantiles). Panels marked with * (also drawn in red) fail the D'Agostino test at the 1\% level.}\label{fig:qqall}
+\end{figure}
+\paragraph{Which features break the assumption?} Most of them: $\realNormRej$ of the $\realK$ components fail the D'Agostino test at the 1\% level, and only PCs $\realPassList$ pass. The failures are mostly in the tails. PC2 and PC7 are skewed to the left, with a long lower tail, and many components, such as PC9 and PC10, have positive excess kurtosis, so their tails are heavier than normal (Table~\ref{tab:normality}). The least normal components are PCs $\realWorstPCs$. Per-image normalisation helps the single components a little ($\realNormRejNorm$ of its $\realKnorm$ components fail, and the largest excess kurtosis drops from $\realKurtMax$ to $\realKurtMaxNorm$), but not $d^2$ as a whole: its 99th percentile is $\realQnineNorm$ against $\tau_{0.01}=\realTauoneNorm$, and its false-alarm rates in the variant table are as high as for raw pixels.
+
+\subsection*{Q5. What if $\Sh$ is singular or nearly singular?}
+\owner{Tanay Mihani}{Pratham Pise}
+$\Sh$ is singular when some direction has zero sample variance: when $n\le k$ (then $\rank\Sh\le n-1<k$), or when one feature is an exact linear combination of others (as in D1, $v\T\Sh v=\frac1n\|(Z-\one\muh\T)v\|^2=0$ for such a $v$). Then $\Sh^{-1}$ does not exist and Q2 of Iteration~2 fails. Nearly singular means $\cond(\Sh)=\lambda_{\max}/\lambda_{\min}$ is huge: $d^2$ divides by a tiny $\lambda_{\min}$, so noise in that direction dominates. Evidence: in Simulation A an exact duplicate feature gives $\cond=\simAcondDup$ and Cholesky fails. On the real data the full $784$-pixel covariance has $\cond=\realCondFull$, with \realNtinyText{} below $10^{-10}\lambda_{\max}$; its Cholesky factorisation \realCholFull, but the factor has $\cond(L)=\realCondL$, which is $\sqrt{\cond}$. Remedies: (1) \emph{PCA truncation}, our choice: keep only directions with $\lambda_j$ well above $0$, which gives $\cond=\realCondK$; (2) \emph{shrinkage}, $\Sh+cI$ with $c>0$, or $(1-\beta)\Sh+\beta\frac{\tr\Sh}{k}I$ with $0<\beta\le1$, which makes the matrix PD; (3) the \emph{pseudo-inverse} $\Sh^+$, which ignores the null directions; (4) removing duplicated features.
+
+\subsection*{The PCA questions (Project 4, Iteration 3)}
+\owner{Tanay Mihani}{Achintya Shah}
+\textbf{(1)--(2)} The small example (Section~\ref{sec:small}) centres the data, forms $C$, finds the eigenvalues from the characteristic polynomial, finds the eigenvectors, projects the points onto PC1, and gets the same $\lambda_j=s_j^2/(n-1)$ from the SVD of the $4\times2$ centred matrix.
+\textbf{(3)} Power iteration with deflation matches scikit-learn's \texttt{PCA} up to sign. After aligning signs, the difference norms are $\realSkVecNorm$ for components 1--10 (Frobenius norm) and $\realSkLamNorm$ for their eigenvalues (Euclidean norm). We used scikit-learn's exact solver (\texttt{svd\_solver="full"}); its default switches to an approximate randomized solver for data of this size, which would compare against an approximation.
+\textbf{(4)} Our pixels share one unit (grey level), so we centre them but do not standardise them. Multiplying one pixel $a$ (the centre pixel) by $1000$ replaces $X$ by $X\Delta$ with $\Delta=\diag(1,\dots,1000,\dots,1)$, so $C$ becomes $\Delta C\Delta$: $C_{aa}$ is multiplied by $10^6$, the rest of row and column $a$ by $10^3$, and all other entries stay the same (checked to a relative $\realScaleCheck$). Here $C_{aa}$ goes from $\realCaaBefore$ to $\realCaaAfter$, $\lambda_1$ from $\realLamOne$ to $\realScaleLam$, and the loading of PC1 on that pixel from $\realLoadBefore$ to $\realScaleLoad$: PC1 becomes that one pixel. The simulation shows the same effect ($\lambda_1=\simSlam$).
+\textbf{(5)} The scree plot is in Figure~\ref{fig:realpca}. We choose $k=\realK$ by the 90\% rule fixed in advance; the plot has no clear elbow, every later component adds little, and the sensitivity-to-$k$ table shows the trade-off.
+
+% =====================================================================
+\section{Verification Table}\label{sec:verif}
+Every number below is produced by one of our three scripts in \texttt{src/} (the small example, the simulation check and the real-data run), which write these rows to \texttt{docs/generated/}.
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{3.5cm}c@{}}
+\toprule
+Data & Quantity & Compared with & Difference & Pass?\\\midrule\endhead
+\smallVerifRows
+\rows{verif_sim}
+\realVerifRows
+\bottomrule
+\end{longtable}}
+\noindent The only rows that do not pass ($\realNfail$ of them) are the false-alarm rates on the real data. They are not errors in the code, which agrees with the libraries in every other row: they are the finding of Section~\ref{sec:thresholds} that the $\chi^2$ threshold is miscalibrated on real images, because A2 and A4 fail (Section~\ref{sec:assumpcheck}). We report this rather than move the threshold, because comparing the predicted with the observed false alarms is the point of Q5 of Iteration~2.
+
+% =====================================================================
+\section{Documentation and How to Reproduce}\label{sec:docs}
+\textbf{Repository.} \expandafter\url\expandafter{\repourl}\\
+The README of the repository explains how to download the data and how to run each script from the repository root:
+{\footnotesize
+\begin{verbatim}
+python src/load_data.py          # downloads data/pneumoniamnist.npz and describes it
+python src/small_example.py      # the tiny example, step by step
+python src/check_simulation.py   # the simulation check and simulation test
+python src/run_real.py           # the real data and the library comparison (under a minute)
+\end{verbatim}}
+\noindent Each script writes its numbers to \texttt{docs/generated/*.tex} and any figures to \texttt{figures/}, and its printed output is saved next to the numbers (\texttt{*\_output.txt}). The two reports read these files, so every simulation and real-data number comes from a script; the exact fractions of the worked example are copied from the printed output of \texttt{small\_example.py}, which checks them. The Excel plan \texttt{docs/project\_plan.xlsx} is updated with the task status, the timeline, the estimated hours of each work item and each member's contributions. We typed this report in \LaTeX{} in our Overleaf project for Iteration~3, and the PDFs of both reports are in \texttt{docs/}. The read-only link to the Overleaf project is under the title.
+
+\section{Contributions in Iteration 3}\label{sec:contrib}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+Member & Owned (math and code) & Checked\\\midrule
+Achintya Shah & Q1, which is Steps 8--10 of the worked example; MVN functions for Steps 8--10 (T3.3); \texttt{simulate.py}, \texttt{check\_simulation.py} and the stress tests (T3.5); \texttt{run\_real.py} and the library comparison (T3.6) & PCA functions (T3.2), evaluation functions (T3.4), Q2, Q3, Q4, the PCA questions\\
+Tanay Mihani & Q3, Q4, Q5, the PCA questions; PCA functions, Steps 2--7 (T3.2); assumption checks (T3.7) & small example (T3.1), simulation code (T3.5), verification table, README and Excel plan (T3.9), Q1\\
+Pratham Pise & Project leader; Q2; small example except Steps 8--10, and \texttt{small\_example.py} (T3.1); evaluation functions, Steps 11--12 (T3.4); verification table, README and Excel plan (T3.9) & MVN functions (T3.3), \texttt{run\_real.py} (T3.6), assumption checks (T3.7), Q5\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\input{common/references}
+\end{document}

@@ -1,0 +1,35 @@
+training normals: 1214 -> 1213 after removing 1 duplicates; p = 784
+test: 234 normal, 390 pneumonia; val: 135 normal, 389 pneumonia
+power iteration for 100 components: 6.0s; median iterations 802, max 6896
+eigenvalues 1..10 vs sklearn PCA max|diff| = 2.66e-15   rel = 1.19e-15
+components 1..10 vs sklearn      max|diff| = 6.34e-12   rel = 1.96e-11
+full 784x784 covariance: lambda_max = 2.889e+00, lambda_min = 1.448e-07, cond = 1.99e+07; 0 eigenvalues below 1e-10 lambda_max; Cholesky succeeds
+k = 43 components explain 0.9013 of tr(C) = 11.732
+eigenvalues 1..100 vs eigh       max|diff| = 1.33e-15   rel = 4.60e-16
+eigenvalues 1..43 vs eigh        max|diff| = 1.33e-15   rel = 4.60e-16
+eigenvectors 1..10 vs eigh (signs) max|diff| = 6.34e-12   rel = 1.96e-11
+eigenvectors 1..43 vs eigh (signs) max|diff| = 1.51e-11   rel = 3.91e-11
+subspace W_k W_k^T vs eigh (k=43) max|diff| = 5.00e-13   rel = 6.22e-12
+C w_j vs lambda_j w_j (j<=43)    max|diff| = 1.51e-13   rel = 6.53e-13
+lambda 1..43 vs sigma^2/(n-1)    max|diff| = 2.66e-15   rel = 1.30e-15
+subspace ||W W^T - V V^T||_F = 4.08e-11; max residual ||Cw - lw||/l1 = 3.67e-13; max ratio lambda_(j+1)/lambda_j (j<=k) = 0.9912 at j = 38
+Sigma_z vs (n-1)/n lam (D6)      max|diff| = 7.53e-13   rel = 6.53e-13
+cond(Sigma_z) vs numpy cond      max|diff| = 0.00e+00   rel = 0.00e+00
+D6: max off-diag Sigma_z / sigma_1^2 = 2.61e-13; cond(Sigma_z) = 129.2
+Cholesky vs numpy                max|diff| = 1.01e-28   rel = 5.66e-29
+Gauss-Jordan inverse vs numpy    max|diff| = 6.46e-27   rel = 1.35e-28
+d^2 (test) vs numpy.inv          max|diff| = 1.14e-13   rel = 2.13e-16
+alpha=0.01: tau=67.46; FAR train=0.1039, val=0.1037, test=0.2607, held-out=0.2033 (pred 0.01, Hotelling 0.0190, 3SE test 0.0195); sens=0.228; prec=0.593; CM=[[173, 61], [301, 89]]
+alpha=0.05: tau=59.30; FAR train=0.1476, val=0.1704, test=0.3846, held-out=0.3062 (pred 0.05, Hotelling 0.0776, 3SE test 0.0427); sens=0.367; prec=0.614; CM=[[144, 90], [247, 143]]
+AUC (test): d^2 = 0.530; reconstruction error = 0.430
+two-sample KS of training d^2 against: val normals p = 0.29, test normals p = 4.46e-15
+KS d^2 vs chi2_k: train p = 2.37e-71, held-out p = 1.08e-24; train vs held-out p = 0.000
+normality of the 43 scores: 34 rejected at 1%; |skew| max 0.64, excess kurtosis max 2.41; worst components [2, 17, 28]
+variant normality: 30 of 64 scores rejected at 1% (raw pixels: 34 of 43)
+variant table:
+raw pixels & 43 & 0.2033 & 0.228 & 0.3062 & 0.367 & 0.530 \\
+per-image normalised & 64 & 0.2304 & 0.728 & 0.3117 & 0.795 & 0.765 \\
+C after scaling vs D C D         max|diff| = 1.41e-11   rel = 3.95e-15
+[macros] wrote 125 values to docs/generated/real_results.tex
+11 verification rows, 2 not passing
+done in 18s

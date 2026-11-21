@@ -1,0 +1,7 @@
+Small example & $\hat\Sigma^{-1}$, $d^2(q_1)$, $d^2(q_2)$ & exact fractions, 3 exact routes & $0$ & \cmark \\
+Small example & $\hat\Sigma\hat\Sigma^{-1}$ & $I$ (exact) & $0$ & \cmark \\
+Small example & $\hat\lambda_1,\hat\lambda_2$ (power iteration) & characteristic polynomial & max $=5.6\times10^{-17}$ & \cmark \\
+Small example & $\hat w_1,\hat w_2$ (signs aligned) & \texttt{np.linalg.eigh} & max $=1.4\times10^{-13}$ & \cmark \\
+Small example & Cholesky $L$ & \texttt{np.linalg.cholesky} & max $=0$ & \cmark \\
+Small example & $d^2(q_1)$, $d^2(q_2)$ in floating point & exact fractions & max $=0$ & \cmark \\
+Small example & $s_j$, $U$, $V$ from our components & \texttt{np.linalg.svd} & max $=3.3\times10^{-16}$ & \cmark \\

@@ -1,0 +1,11 @@
+Real data & PC1--PC10 and $\hat\lambda_1,\dots,\hat\lambda_{10}$ & \texttt{sklearn PCA} & max $=6.3\times10^{-12}$ & \cmark \\
+Real data & $\hat\lambda_1,\dots,\hat\lambda_{43}$ & \texttt{np.linalg.eigh} & rel $=4.6\times10^{-16}$ & \cmark \\
+Real data & $\hat w_1,\dots,\hat w_{43}$ (signs aligned) & \texttt{np.linalg.eigh} & max $=1.5\times10^{-11}$ & \cmark \\
+Real data & subspace $\hat W_{43}\hat W_{43}^\top$ & \texttt{np.linalg.eigh} & $\|\cdot\|_F=4.1\times10^{-11}$ & \cmark \\
+Real data & $\hat\lambda_j$ vs $s_j^2/(n-1)$ & \texttt{np.linalg.svd} & max $=2.7\times10^{-15}$ & \cmark \\
+Real data & off-diag.\ of $\hat\Sigma$ / $\hat\sigma_1^2$ (D6) & 0 & max $=2.6\times10^{-13}$ & \cmark \\
+Real data & $L$ (Cholesky) & \texttt{np.linalg.cholesky} & max $=1.0\times10^{-28}$ & \cmark \\
+Real data & $\hat\Sigma^{-1}$ & \texttt{np.linalg.inv} & rel $=1.3\times10^{-28}$ & \cmark \\
+Real data & $d^2$ (test set) & \texttt{inv}-based $d^2$ & rel $=2.1\times10^{-16}$ & \cmark \\
+Real data & FAR held-out normals, $\alpha=0.01$ & $\alpha\pm3$\,SE & $0.2033$ vs $0.01\pm0.0155$ & \xmark \\
+Real data & FAR held-out normals, $\alpha=0.05$ & $\alpha\pm3$\,SE & $0.3062$ vs $0.05\pm0.0340$ & \xmark \\
