@@ -1,0 +1,777 @@
+%% =====================================================================
+%%  DS 5020 Final Project Technical Report, Team 17
+%%  Built on the course's general technical report template
+%%  (General_Technical_Report_Template, pdfLaTeX + BibTeX).
+%%
+%%  Every simulation and real-data number is read from generated/*.tex,
+%%  and every figure from figures/, which the scripts in src/ of our
+%%  repository write:
+%%     https://github.com/tanaymihani/Detecting-Abnormal-Chest-X-Rays
+%%  Compile: latexmk -pdf main.tex   (on Overleaf: just Recompile)
+%%  In the repository this file is docs/final_report.tex.
+%% =====================================================================
+
+\documentclass[11pt,letterpaper]{article}
+
+%% ---------- Packages (all available on Overleaf by default) ----------
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools,bm}
+\usepackage{siunitx}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage[round,authoryear]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+%% added for this report
+\usepackage{longtable}   % the verification table in Appendix B runs over a page
+\usepackage{pifont}      % check marks in that table
+
+\graphicspath{{figures/}{../figures/}}   % the Overleaf layout, and docs/ in the repository
+\setlength{\parskip}{0.4em}
+\setlength{\parindent}{0pt}
+\captionsetup{font=small}
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.8}\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}\setcounter{topnumber}{3}\setcounter{bottomnumber}{2}\setcounter{totalnumber}{5}
+
+%% ---------- Guidance boxes and rubric tags of the template (hidden) ----------
+\newif\ifshowguidance
+\showguidancefalse
+\newcommand{\guidance}[1]{%
+  \ifshowguidance
+    \par\noindent\colorbox{gray!12}{\parbox{\dimexpr\linewidth-2\fboxsep}{%
+      \small\color{gray!40!black}\textbf{Guidance:} #1}}\par\medskip
+  \fi}
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{TODO:} #1}}
+\newcommand{\rubric}[2]{%
+  \ifshowguidance
+    \par\noindent{\small\color{blue!55!black}\textsf{Rubric: #1 [#2 pts]}}\par
+  \fi}
+
+%% ---------- Theorem-like environments ----------
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{assumption}{Assumption}
+\newtheorem{requirement}{Requirement}
+\theoremstyle{plain}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\newtheorem{theorem}{Theorem}
+
+%% ---------- Math macros (template) ----------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\vect}[1]{\bm{#1}}
+\newcommand{\mat}[1]{\mathbf{#1}}
+\newcommand{\bigO}{\mathcal{O}}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+%% ---------- Our notation (as in the Iteration 2 and 3 reports) ----------
+\newcommand{\T}{^{\top}}
+\newcommand{\one}{\mathbf{1}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\cond}{\operatorname{cond}}
+\newcommand{\xbar}{\bar{x}}
+\newcommand{\Xc}{X_c}
+\newcommand{\muh}{\hat\mu}
+\newcommand{\Sh}{\hat\Sigma}
+\newcommand{\cmark}{\textcolor{ForestGreen}{\ding{51}}}
+\newcommand{\xmark}{\textcolor{BrickRed}{\ding{55}}}
+\newcommand{\pending}{\text{\colorbox{orange!20}{\scriptsize\texttt{pending}}}}
+
+%% ---------- Code listing style ----------
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue!70!black}\bfseries,
+  commentstyle=\color{green!40!black}\itshape,
+  stringstyle=\color{red!60!black},
+  numbers=left, numberstyle=\tiny\color{gray},
+  frame=single, rulecolor=\color{gray!50},
+  breaklines=true, showstringspaces=false, tabsize=4
+}
+
+%% ---------- Numbers written by the scripts in src/ ----------
+\makeatletter
+\newcommand{\rows}[1]{\@@input generated/#1.tex }
+\newcommand{\defrealtab}[3]{\IfFileExists{generated/#2.tex}%
+  {\expandafter\def\csname #1\endcsname{\@@input generated/#2.tex }}%
+  {\expandafter\def\csname #1\endcsname{#3}}}
+\makeatother
+\defrealtab{realFarRows}{real_far_table}{\pending&&&&&&&&&\\}
+\defrealtab{realVariantRows}{real_variant_table}{\pending&&&&&&\\}
+\defrealtab{realVerifRows}{verif_real}{Real data & all rows & & \pending & \\}
+\defrealtab{smallVerifRows}{verif_small}{Small example & all rows & & \pending & \\}
+\defrealtab{qKvalRows}{final_k_val_table}{\pending&&&\\}
+\input{common/defaults_extra.tex}
+\input{generated/sim_results.tex}
+\input{generated/real_defaults.tex}
+\InputIfFileExists{generated/real_data.tex}{}{}
+\InputIfFileExists{generated/real_results.tex}{}{}
+\InputIfFileExists{generated/small_results.tex}{}{}
+\InputIfFileExists{generated/final_questions.tex}{}{}
+
+%% =====================================================================
+%%  PROJECT INFORMATION
+%% =====================================================================
+\newcommand{\coursename}{DS 5020 -- Introduction to Linear Algebra and Probability for Data Science}
+\newcommand{\reporttype}{Final Project Technical Report}
+\newcommand{\semester}{Fall 2026}
+\newcommand{\institution}{Khoury College of Computer Sciences, Northeastern University}
+\newcommand{\instructor}{Instructor: Dr.\ Fatema Nafa}
+\newcommand{\projecttitle}{Detecting Abnormal Chest X-Rays with PCA and the Multivariate Normal Distribution}
+\newcommand{\teamnumber}{Team 17}
+\newcommand{\coderepo}{\url{https://github.com/tanaymihani/Detecting-Abnormal-Chest-X-Rays}}
+% the Overleaf project of this report (read-only); \urldef, because the link contains a #
+\urldef{\overleafproject}\url{https://www.overleaf.com/project/6b13089c8d7a6b94cc0f2e42/share#e60ea4d074bc033608d4787b3c83ad047d74d0ef6b6ed98b}
+\hypersetup{pdftitle={\projecttitle}, pdfauthor={Achintya Shah, Tanay Mihani, Prathmesh Pise},
+  pdfsubject={DS 5020 Final Project Technical Report, Team 17}}
+%% =====================================================================
+
+\begin{document}
+
+%% ---------------------------- TITLE PAGE -----------------------------
+\begin{titlepage}
+  \centering
+  \vspace*{1.2cm}
+  {\large\bfseries \coursename\par}
+  \vspace{0.2cm}
+  {\large \reporttype\par}
+  \vspace{0.3cm}
+  {\normalsize \institution\par}
+  \vspace{0.1cm}
+  {\normalsize \semester \quad\textbullet\quad \instructor\par}
+  \vspace{1.8cm}
+  {\LARGE\bfseries \projecttitle\par}
+  \vspace{1.2cm}
+  {\large \teamnumber\par}
+  \vspace{0.8cm}
+  \begin{tabular}{l}
+    \toprule
+    \textbf{Members} \\
+    \midrule
+    Achintya Shah \\
+    Tanay Mihani \\
+    Prathmesh Pise \\
+    \bottomrule
+  \end{tabular}
+  \vspace{1.2cm}
+
+  {\normalsize Code and data: \coderepo\par}
+  \vspace{0.25cm}
+  {\normalsize This report on Overleaf (read-only):\par}
+  {\small \overleafproject\par}
+  \vfill
+  {\normalsize 3 December 2026\par}
+\end{titlepage}
+
+%% ------------------------------ ABSTRACT -----------------------------
+\begin{abstract}
+Radiologists see far more normal chest X-rays than abnormal ones, and labelled examples of every disease are hard to collect, while normal scans are plentiful. We asked whether a model can learn what a normal chest X-ray looks like from normal scans alone and flag the scans it cannot explain. We built the method from scratch in NumPy. Each $28\times28$ PneumoniaMNIST image becomes a vector in $\R^{784}$; principal component analysis (PCA) by power iteration keeps the $k=\realK$ directions that explain $90\%$ of the variance; a multivariate normal distribution is fitted to the scores of the $\realNtrain$ normal training scans; and a scan is flagged when its squared Mahalanobis distance exceeds a chi-squared quantile, which promises a false-alarm rate $\alpha$. We tested the code on a worked example, on simulations with a known answer and against NumPy and scikit-learn, and then on $\realHeldNormalN$ held-out normal and $\realTestPneuN$ pneumonia test X-rays. Our implementation is correct: its eigenvectors match NumPy to $\realVecDiffK$, and simulated errors shrink like $1/\sqrt n$. The real X-rays break the promise: at $\alpha=0.05$ the model flags $\realFarHeldfive$ of the held-out normal scans, where Hotelling's correction predicts $\realHotfive$, because the scores have heavy tails and the test split is shifted. Detection on raw pixels is weak (AUC $\realAuc$, where $0.5$ is guessing), and normalising the brightness and contrast of each image raises the AUC to $\realAucNorm$.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+\subsection{Problem Statement and Motivation}
+Picture a radiologist at the end of a long shift. Most of the chest X-rays on the screen are normal, and the few that are not can look abnormal in many different ways. Labelled examples of every disease are hard to collect, but normal scans are easy to come by. Our project asks one question: \emph{can a model learn what a normal chest X-ray looks like from normal scans only, and then flag the scans it cannot explain?}
+
+This is anomaly detection. A model like this could sit in front of a reading queue and send the scans that do not look normal for a closer look first, and it needs no labelled disease cases to train. What drew us to the method we chose is that it comes with a promise. A threshold taken from the chi-squared distribution says in advance what share $\alpha$ of normal scans will be flagged by mistake. So we can predict how often the model will raise a false alarm before we test it, and then check whether it keeps its word.
+
+\subsection{Objectives, Research Questions and Requirements}
+\label{sec:objectives}
+We fixed four research questions before running anything on the real X-rays; \cref{sec:interpretation} answers each one by name.
+\begin{description}[nosep,leftmargin=3em,style=nextline]
+  \item[RQ1] Is our from-scratch implementation correct? It should match NumPy and scikit-learn to rounding level (differences below $10^{-8}$) and recover known parameters in simulations, with errors that shrink like $1/\sqrt n$.
+  \item[RQ2] Does the threshold keep its promise? On held-out normal X-rays the false-alarm rate should lie within three binomial standard errors of $\alpha$, for $\alpha=0.01$ and $0.05$.
+  \item[RQ3] How well does the anomaly score separate pneumonia from normal X-rays (AUC on the test split), compared with guessing ($0.5$) and with a second score, the PCA reconstruction error?
+  \item[RQ4] Which assumptions of the method hold on real X-rays, and does a simple transform, standardising each image, improve detection or the false-alarm rate?
+\end{description}
+
+\subsection{Contributions and Report Outline}
+\begin{itemize}[nosep]
+  \item We implemented every step from scratch in NumPy (power iteration with deflation, maximum likelihood, Cholesky, forward substitution) and checked it on a hand-worked example, two simulations and against library routines.
+  \item We applied it to PneumoniaMNIST and compared it with guessing, with the reconstruction error, with a Gaussian on all 784 pixels and with a normalised variant, and we studied how the number of components changes the results.
+  \item We checked every assumption on the real data, and these checks explain why the threshold fails; we also answered the five questions assigned to our team.
+\end{itemize}
+\Cref{sec:data} describes the data and inputs, \cref{sec:background} the background, \cref{sec:methods} the methodology and design, \cref{sec:results} the results and their limitations, \cref{sec:questions} answers the five assigned report questions, \cref{sec:conclusion} concludes, and \cref{sec:contributions} lists each member's contributions.
+
+%% =====================================================================
+\section{Data, Inputs and System Description}
+\label{sec:data}
+
+\subsection{Source and Description}
+We use PneumoniaMNIST from MedMNIST v2 \citep{yang2023medmnist}, downloaded from Zenodo (MedMNIST+, version 3.0, \citealp{medmnistzenodo}) under the CC BY 4.0 license; \texttt{src/load\_data.py} downloads the 4.2\,MB file. The images are paediatric chest X-rays from \citet{kermany2018}, resized to $28\times28$ grey levels, with fixed train, validation and test splits and one label per image: 0 for normal and 1 for pneumonia. Dr.\ Nafa approved the dataset for this project. Each image is one row of our data matrix and each of the $p=784$ pixels is one column, a grey level scaled to $[0,1]$. No pixel value is missing (\texttt{load\_data.py} counts $\realMissing$). \Cref{tab:data} gives the sizes and how we use each part.
+
+\begin{table}[htbp]
+\centering\small
+\caption{PneumoniaMNIST: images per split and how we use them. Over all $\realTotalN$ images, the mean pixel value is $\realPixMeanNormal$ (standard deviation $\realPixStdNormal$) for normal scans and $\realPixMeanPneu$ ($\realPixStdPneu$) for pneumonia scans.}
+\label{tab:data}
+\begin{tabularx}{\linewidth}{@{}lrrrX@{}}
+  \toprule
+  \textbf{Split} & \textbf{Normal} & \textbf{Pneumonia} & \textbf{All} & \textbf{Used for} \\
+  \midrule
+  Train      & $\realTrainNormal$ & $\realTrainPneu$ & $\realTrainN$ & fitting: the normal scans only, $n=\realNtrain$ after removing $\realDupRemoved$ exact duplicate \\
+  Validation & $\realValNormal$   & $\realValPneu$   & $\realValN$   & false alarms (normal scans); choosing $k$ and a screening threshold in \cref{sec:q2,sec:q4} \\
+  Test       & $\realTestNormal$  & $\realTestPneu$  & $\realTestN$  & false alarms and detection \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Preprocessing and Test Inputs}
+\begin{enumerate}[nosep,leftmargin=*]
+  \item Pixel values are divided by $255$ and each image is flattened row by row into a $784$-vector.
+  \item The model is fitted on the $\realNtrainRaw$ normal training images minus $\realDupRemoved$ exact duplicate, $n=\realNtrain$. No pneumonia scan is used for fitting, and $k$ is chosen without any label.
+  \item False alarms are measured on the $\realHeldNormalN$ held-out normal scans (validation and test), detection on the $\realTestPneuN$ test pneumonia scans. In all, $\realDupCross$ training images also occur in another split; all of them are validation pneumonia scans, so nothing leaks into the false alarms or the test results.
+  \item Pixels are centred but not standardised, because they all share one unit (grey level).
+\end{enumerate}
+Before the real data we used generated inputs with a known answer: a four-point example in exact fractions; Simulation A, $n=5000$ points from $\mathcal N(0,\Sigma)$ in $5$ dimensions with $\Sigma=BB\T+5I$; Simulation B, $64$-pixel ``images'' built from a known five-dimensional subspace plus noise ($n=2000$); sweeps over $n$ from $50$ to $5000$; and stress tests that break one assumption at a time. All random draws use fixed seeds (\cref{tab:params}).
+
+\subsection{Exploratory Analysis}
+\Cref{fig:data} shows random training images and the mean images. The training split has far more pneumonia scans than normal ones ($\realTrainPneu$ against $\realTrainNormal$), and we set the pneumonia scans aside: the model must learn ``normal'' without seeing the disease. The mean pneumonia image is a little brighter over the lungs (the haze of pneumonia), but the pixel histograms of the two classes overlap heavily. The clearest differences between single scans are exposure, framing and position, which already hints at what PCA will find.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\linewidth]{real_samples.pdf}\\[2pt]
+  \includegraphics[width=0.66\linewidth]{real_mean_hist.pdf}
+  \caption{Top: random training images of each class. Bottom: the mean normal and mean pneumonia image, their difference (red: brighter in pneumonia), and the pixel-value histograms.}
+  \label{fig:data}
+\end{figure}
+
+%% =====================================================================
+\section{Background and Related Work}
+\label{sec:background}
+PCA goes back to \citet{pearson1901} and \citet{hotelling1933}: the directions of largest variance of a data cloud are the eigenvectors of its covariance matrix \citep{jolliffe2002,strang2023}. The squared Mahalanobis distance \citep{mahalanobis1936} measures how far a point lies from the centre of a multivariate normal distribution in units of its own spread, and under normality it follows a chi-squared distribution. When the mean and covariance are estimated, Hotelling's $T^2$ statistic \citep{hotelling1931,anderson2003} gives its finite-sample law, which we use as a second prediction of the false-alarm rate.
+
+Combining the two for anomaly detection is a classic recipe. In industrial process monitoring, Hotelling's $T^2$ on the principal-component scores watches the variation inside the PCA subspace and the residual or $Q$ statistic watches what the subspace cannot explain \citep{jackson1979}; our $d^2$ and reconstruction error are exactly these two scores. \citet{shyu2003} used a principal-component classifier to detect network intrusions, and \citet{chandola2009} survey anomaly detection more broadly. In medical imaging, later work learns ``normal'' with deep generative models instead \citep{schlegl2017}, while supervised neural networks trained on the same Kermany X-rays detect pneumonia well when labels are available \citep{kermany2018}. \citet{zech2018} showed that such models can also pick up which hospital a scan came from and lose accuracy on scans from other hospitals, which is the confounding problem of \cref{sec:q5}.
+
+Our project sits at the simple, transparent end of this spectrum. Everything is linear algebra and a Gaussian model that we wrote ourselves, and the threshold comes with a stated false-alarm rate. What is new for us is not the method but the test: we check whether its stated false-alarm rate holds on real chest X-rays, and when it does not, we trace the failure back to specific assumptions.
+
+%% =====================================================================
+\section{Methodology and Design}
+\label{sec:methods}
+Labels such as D1--D8 (derivations), R1--R2 (remarks) and the Iteration~2 and~3 question numbers point to the full proofs in our earlier reports, in the \texttt{docs/} folder of the repository.
+
+\subsection{Formulation and Model}
+\label{sec:formulation}
+\textbf{Notation.} $X\in\R^{n\times p}$ holds the normal training images, one per row ($n=\realNtrain$, $p=784$); $\xbar=\frac1nX\T\one$ is the mean image and $\Xc=X-\one\xbar\T$ the centred data; $(\lambda_j,w_j)$ are the eigenvalues $\lambda_1\ge\lambda_2\ge\dots$ and unit eigenvectors of the covariance; $W_k=[w_1\cdots w_k]\in\R^{p\times k}$ and $P=W_kW_k\T$ is the projector onto the top-$k$ subspace; $z\in\R^k$ is the score vector of one image; $\muh$, $\Sh$ are the maximum-likelihood mean and covariance of the training scores, with diagonal entries $\hat\sigma_j^2$; $L$ is the Cholesky factor of $\Sh$; $\alpha$ is the promised false-alarm rate; $m_0$ and $m_1$ count the normal and pneumonia scans that are scored.
+
+\textbf{PCA.} The sample covariance
+\begin{equation}
+  C=\frac{1}{n-1}\Xc\T\Xc\in\R^{p\times p}
+  \label{eq:cov}
+\end{equation}
+is symmetric and positive semi-definite, since $v\T Cv=\frac{1}{n-1}\|\Xc v\|^2\ge0$ (D1). The direction of largest variance solves $\max_{\|w\|=1}w\T Cw$. Setting the gradient of the Lagrangian $w\T Cw-\lambda(w\T w-1)$ to zero gives
+\begin{equation}
+  Cw=\lambda w,\qquad w\T Cw=\lambda ,
+  \label{eq:eig}
+\end{equation}
+so the best direction is the top eigenvector, and its eigenvalue is the variance it captures (D2). The next directions are the next eigenvectors, which are orthogonal because $C$ is symmetric (D3); the singular value decomposition $\Xc=USV\T$ gives the same directions with $\lambda_j=s_j^2/(n-1)$ (D4). Since $\tr(C)=\sum_j\lambda_j$ (D5), the first $k$ components keep the share
+\begin{equation}
+  r_k=\frac{\sum_{j\le k}\lambda_j}{\tr(C)},\qquad k=\min\{k:\ r_k\ge 0.90\}
+  \label{eq:k}
+\end{equation}
+of the variance; we fixed the $90\%$ rule before looking at any results. An image $x$ is summarised by its scores, and its projection onto the subspace is its reconstruction (D7):
+\begin{equation}
+  z=W_k\T(x-\xbar)\in\R^k,\qquad \hat x=\xbar+W_kz=\xbar+P(x-\xbar).
+  \label{eq:scores}
+\end{equation}
+
+\textbf{A normal model for the scores.} On the training data the scores have mean zero and are uncorrelated, with covariance $\frac{n-1}{n}\diag(\lambda_1,\dots,\lambda_k)$ (D6). We model them as $z\sim\mathcal N(\mu,\Sigma)$ and fit the maximum-likelihood estimates (Iteration~2, Q1)
+\begin{equation}
+  \muh=\frac1n\sum_{i=1}^n z_i,\qquad \Sh=\frac1n\sum_{i=1}^n(z_i-\muh)(z_i-\muh)\T .
+  \label{eq:mle}
+\end{equation}
+We measure how unusual a new scan is under this model by its squared Mahalanobis distance. We never form $\Sh^{-1}$: we factor $\Sh=LL\T$ (Cholesky) and solve a triangular system,
+\begin{equation}
+  d^2(x)=(z-\muh)\T\Sh^{-1}(z-\muh)=\xi\T\xi,\qquad L\xi=z-\muh .
+  \label{eq:d2}
+\end{equation}
+Put simply, $d^2$ is an ordinary squared distance after every direction has been rescaled to unit variance: a step in a direction where normal scans vary a lot counts for little, and the same step in a direction where they hardly vary counts for a lot. $d^2\ge0$ when $\Sh$ is positive definite (Iteration~2, Q2), and it does not change if we replace $W_k$ by $W_kR$ with $R$ orthogonal, for example by flipping the sign of an eigenvector (D8). That matters, because eigenvector signs are arbitrary.
+
+\textbf{A threshold that comes with a promise.} If a scan is normal and the model is right, then $z-\mu\sim\mathcal N(0,\Sigma)$; with $\Sigma=LL\T$ the vector $\xi=L^{-1}(z-\mu)$ has independent standard normal entries, so $d^2=\sum_j\xi_j^2$ follows $\chi^2_k$ (Iteration~2, Q3). We flag a scan when
+\begin{equation}
+  d^2(x)>\tau_\alpha=F^{-1}_{\chi^2_k}(1-\alpha),
+  \label{eq:tau}
+\end{equation}
+so each normal scan is flagged with probability $\alpha$; with $\alpha=0.05$ the model promises that about one healthy scan in twenty is flagged by mistake. On $m_0$ independent normal scans the number of false alarms is binomial, so the observed rate should lie within a few standard errors $\sqrt{\alpha(1-\alpha)/m_0}$ of $\alpha$ (Iteration~2, Q5). One catch: \eqref{eq:tau} uses the true $\mu$ and $\Sigma$, but we plug in estimates from $n$ scans. For a new normal scan Hotelling's result gives the finite-sample law under the model (R1), treating the directions $W_k$ as fixed:
+\begin{equation}
+  \frac{n-k}{k(n+1)}\,d^2\sim F_{k,\,n-k},
+  \label{eq:hotelling}
+\end{equation}
+so the real false-alarm rate is a little above $\alpha$, and the gap closes as $n$ grows. We use \eqref{eq:hotelling} as a second, more honest prediction.
+
+\textbf{A second score.} The reconstruction error
+\begin{equation}
+  e(x)=\|(I-P)(x-\xbar)\|^2
+  \label{eq:recon}
+\end{equation}
+measures what the $k$ components cannot explain. The two scores look in different places: $d^2$ notices unusual values \emph{inside} the subspace, and $e(x)$ notices changes \emph{outside} it (assumption A5). \Cref{fig:pipeline} puts the pieces together.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=4mm and 3.6mm,
+  box/.style={draw=MidnightBlue, rounded corners=2pt, align=center, font=\small, inner sep=3.5pt, minimum height=11mm, fill=MidnightBlue!6},
+  >={Stealth[length=2mm]}]
+\node[box] (a) {chest X-ray\\$28\times28$};
+\node[box, right=of a] (b) {vector\\$x\in\R^{784}$};
+\node[box, right=of b] (c) {PCA scores\\$z=W_k\T(x-\xbar)$};
+\node[box, right=of c] (d) {distance\\$d^2=(z-\muh)\T\Sh^{-1}(z-\muh)$};
+\node[box, right=of d] (e) {flag if\\$d^2>\tau_\alpha$};
+\draw[->] (a)--(b); \draw[->] (b)--(c); \draw[->] (c)--(d); \draw[->] (d)--(e);
+\node[below=3mm of d, font=\footnotesize, align=center, text=gray] {$\xbar$, $W_k$, $\muh$, $\Sh$ are fitted on normal training scans only;\\ $\tau_\alpha$ is the $(1-\alpha)$ quantile of $\chi^2_k$};
+\end{tikzpicture}
+\caption{The anomaly detector, from image to decision.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Assumptions and Design Decisions}
+\label{sec:assumptions}
+Every step above rests on an assumption. \Cref{tab:assump} lists them, what goes wrong if one fails, how we check it, and what we found on the X-rays (\cref{sec:limits}). We first checked each one on simulated data, where it holds by construction, so we knew what passing looks like. Three checks are standard tools from statistics. A QQ plot sorts the values we observe and plots them against the values the model predicts for the same ranks; if the model is right, the points lie on a straight line. The Kolmogorov--Smirnov (KS) test measures the largest gap between two cumulative distribution functions (a sample against the model, or two samples against each other), and a small $p$-value says they differ. The D'Agostino test checks one variable at a time for the skewness and the heavy or light tails that a normal distribution does not have.
+
+\begin{table}[htbp]
+\centering\small
+\caption{The six assumptions of the method and what the real X-rays show.}
+\label{tab:assump}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+  \toprule
+  & \textbf{Assumption} & \textbf{If it fails} & \textbf{How we check it} & \textbf{On the X-rays} \\
+  \midrule
+  A1 & training scans are independent and clean & estimates biased; duplicates count twice & exact duplicates, overlap between splits & holds as far as we can check \\
+  A2 & the scores are multivariate normal & $d^2$ is not $\chi^2_k$, so the threshold is wrong & QQ plot and KS test of $d^2$; D'Agostino test per component & \textbf{fails}: KS $p=\realKsTrain$; $\realNormRej$ of $\realK$ components rejected \\
+  A3 & $\Sh$ is positive definite and well conditioned & Cholesky fails, or noise dominates $d^2$ & $\cond(\Sh)$ & holds after PCA: $\realCondK$ (all pixels: $\realCondFull$) \\
+  A4 & held-out normal scans come from the training distribution & the false-alarm rate changes between splits & two-sample KS test, medians of $d^2$ & \textbf{fails} for the test split: $p=\realKsTwoTest$ \\
+  A5 & pneumonia changes the scan inside the top-$k$ subspace & $d^2$ cannot see the disease & AUC of $d^2$ and of $e(x)$ & \textbf{fails}: AUC $\realAuc$ and $\realAucRec$ \\
+  A6 & distinct eigenvalues, $\lambda_k>\lambda_{k+1}$ & slow power iteration, unstable components & ratios $\lambda_{j+1}/\lambda_j$, iteration counts & holds numerically (largest ratio $\realRatioMax$) \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Design decisions.} We wrote every step ourselves instead of calling \texttt{numpy.linalg}, because the course asks for the linear algebra to be visible; library routines appear only in the scripts that check our answers. We find eigenpairs by power iteration with deflation rather than a full eigen-decomposition, because we need only the top $100$ of $784$. The detector solves the triangular system in \eqref{eq:d2} instead of inverting $\Sh$, which is cheaper and more stable \citep{golub2013}. We fit on normal scans only, by design, so that no disease label is needed. And we fixed the $90\%$ rule, $\alpha\in\{0.01,0.05\}$ and the seeds before looking at any real result.
+
+\subsection{Program Design}
+\label{sec:design}
+The code is a few Python modules: \texttt{src/methods.py} holds the method, one function per algorithm step with the equation it computes, \texttt{src/config.py} holds every parameter, and five scripts each run one part of the study (\cref{tab:modules} in Appendix~\ref{app:code}). Every script writes its numbers to \texttt{docs/generated/*.tex} and its figures to \texttt{figures/}, and this report reads those files, so every simulation and real-data number here was printed by the code.
+
+\subsection{Algorithm and Pseudo-code}
+\label{sec:algorithm}
+\Cref{alg:fit} fits the detector on the normal training scans (Steps 1--9 of our Iteration~2 algorithm) and \cref{alg:score} scores a new scan (Steps 10--11). Power iteration repeats $w\leftarrow Cw/\|Cw\|$, and deflation then subtracts the part $\lambda ww\T$ that was found from $C$, so the next run finds the next eigenvector; near convergence each step shrinks the error by the factor $\lambda_{j+1}/\lambda_j$, so components with close eigenvalues converge slowly \citep{golub2013}. Re-orthogonalising against the directions already found keeps rounding errors from building up.
+
+\begin{algorithm}[H]
+\caption{Fit the detector on normal training scans (\texttt{src/methods.py})}
+\label{alg:fit}
+\begin{algorithmic}[1]
+  \Require normal training images $X\in[0,1]^{n\times p}$ (duplicates removed), target $0.90$, $k_{\max}=100$, tolerance $10^{-12}$, seed $0$
+  \Ensure mean image $\xbar$, directions $W_k$, model $\muh$ and Cholesky factor $L$
+  \State $\xbar\gets\frac1nX\T\one$; \ $\Xc\gets X-\one\xbar\T$; \ $C\gets\Xc\T\Xc/(n-1)$ \Comment{\eqref{eq:cov}}
+  \State $C_0\gets C$
+  \For{$j=1,\dots,k_{\max}$} \Comment{power iteration with deflation}
+    \State $w\gets$ random unit vector (seed $0$), made orthogonal to $w_1,\dots,w_{j-1}$
+    \Repeat
+      \State $w_{\text{old}}\gets w$; \ $v\gets Cw$; \ $v\gets v-W_{j-1}W_{j-1}\T v$; \ $w\gets v/\|v\|$
+    \Until{$\|w-w_{\text{old}}\|<10^{-12}$}
+    \State $\lambda_j\gets w\T Cw$; \ $w_j\gets w$; \ $C\gets C-\lambda_j\,w w\T$ \Comment{\eqref{eq:eig}}
+  \EndFor
+  \State $k\gets\min\{k:\ \sum_{j\le k}\lambda_j/\tr(C_0)\ge 0.90\}$ \Comment{\eqref{eq:k}}
+  \State $Z\gets\Xc W_k$; \ $\muh\gets\frac1nZ\T\one$; \ $\Sh\gets\frac1n(Z-\one\muh\T)\T(Z-\one\muh\T)$ \Comment{\eqref{eq:scores}, \eqref{eq:mle}}
+  \State $L\gets$ Cholesky factor of $\Sh$, \ $\Sh=LL\T$
+  \State \Return $\xbar, W_k, \muh, L$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[H]
+\caption{Score and flag a new scan}
+\label{alg:score}
+\begin{algorithmic}[1]
+  \Require image $x\in[0,1]^{p}$, fitted $\xbar, W_k, \muh, L$, false-alarm level $\alpha$
+  \Ensure anomaly score $d^2(x)$ and the decision
+  \State $z\gets W_k\T(x-\xbar)$ \Comment{\eqref{eq:scores}}
+  \State solve $L\xi=z-\muh$ by forward substitution; \ $d^2\gets\xi\T\xi$ \Comment{\eqref{eq:d2}}
+  \State $\tau_\alpha\gets F^{-1}_{\chi^2_k}(1-\alpha)$ \Comment{\eqref{eq:tau}, a table look-up}
+  \State \Return $d^2$, flag $=[\,d^2>\tau_\alpha\,]$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Connection to Course Concepts}
+The project is built from the linear algebra and probability of DS~5020. On the linear algebra side: the covariance matrix and its properties (symmetric, positive semi-definite), eigenvalues and eigenvectors as the solution of a constrained optimisation (the Rayleigh quotient and a Lagrange multiplier), the spectral theorem that makes them orthogonal, the SVD, the trace as the sum of the eigenvalues, orthogonal projection onto a subspace, the Cholesky factorisation of a positive-definite matrix and triangular solves, and the condition number. On the probability side: the multivariate normal distribution, maximum-likelihood estimation, the chi-squared distribution as a sum of squared independent standard normals, Hotelling's $F$ law for estimated parameters, the binomial distribution behind the false-alarm counts, and the AUC as a probability \citep{hanley1982}.
+
+These tools fit the problem because the question has exactly two parts. ``What does normal variation look like?'' is a question about a covariance matrix, and its eigenvectors answer it with a few interpretable directions. ``How unusual is this scan?'' is a question about a probability under a fitted distribution, and the multivariate normal turns it into a distance with a known law, so the threshold carries a stated false-alarm rate. A black-box classifier would need pneumonia labels and would give no such guarantee.
+
+\subsection{Implementation Details, Parameters and Complexity}
+\label{sec:params}
+We used Python~3.11 with NumPy~2.4.6 \citep{harris2020numpy} for all of the method, SciPy~1.17.1 \citep{virtanen2020scipy} for the chi-squared and $F$ quantiles and the statistical tests of the assumption checks, matplotlib~3.11.2 \citep{hunter2007matplotlib} for the figures, and scikit-learn~1.9.1 \citep{pedregosa2011sklearn} only to check our PCA. \Cref{tab:params} lists every parameter and how it was chosen.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Parameters used in all experiments, all set in \texttt{src/config.py}.}
+\label{tab:params}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{3.1cm}X@{}}
+  \toprule
+  \textbf{Parameter} & \textbf{Value} & \textbf{How it was chosen} \\
+  \midrule
+  Explained-variance target & $0.90$, giving $k=\realK$ & fixed in advance; the scree plot has no clear elbow (\cref{fig:pca}) \\
+  Eigenpairs computed, $k_{\max}$ & $\realKmax$ & enough to pass $90\%$ and to study $k$ up to $100$ \\
+  Power-iteration tolerance & $\realTol$ & keeps every difference from \texttt{eigh} far below $10^{-8}$ \\
+  Iteration cap per component & $50{,}000$ & never reached (largest count $\realItsMax$) \\
+  False-alarm levels $\alpha$ & $0.01$ and $0.05$ & the usual levels; $0.05$ is our main threshold \\
+  Training scans $n$ & $\realNtrain$ & all normal training scans, exact duplicates removed \\
+  Random seeds & $0$ (start vectors, Simulations A and B), $1$--$3$ (attacks, $t_3$ data, fresh points), $1000+r$ and $2000+r$ (repetition $r$ of the sweeps) & fixed so every number repeats exactly \\
+  Simulation sweeps & $n=50$, $158$, $500$, $1581$, $5000$; $200$ (A) and $40$ (B) repetitions & equal steps on a log scale, enough repetitions for smooth curves \\
+  Question thresholds (\cref{sec:questions}) & $95\%$ training quantile (Q3); $90\%$ validation sensitivity (Q4) & equal footing for two scores; a usual screening target \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+The whole real-data run takes about $\realRuntime$\,s on a laptop; \cref{app:cost} gives the cost of each step.
+
+\subsection{Validation of the Method and Implementation}
+\label{sec:validation}
+\textbf{A worked example.} Before trusting the code on 784-pixel images we ran it, in exact fractions, on four points in $\R^2$, $(1,1),(2,3),(3,2),(2,2)$, and two new points $q_1=(3,3)$ and $q_2=(3,1)$. Both new points are $\sqrt2$ from the mean $(2,2)$, but the data are stretched along $(1,1)$: $q_1$ moves along that stretch and $q_2$ across it. The model gives $\muh=(2,2)$, $\Sh=\bigl[\begin{smallmatrix}1/2&1/4\\1/4&1/2\end{smallmatrix}\bigr]$, $d^2(q_1)=8/3$ and $d^2(q_2)=8$; with $\tau_{0.05}=-2\ln0.05\approx5.99$, only $q_2$ is flagged. Same Euclidean distance, very different verdicts: that is the whole idea of the method. \texttt{src/small\_example.py} prints every intermediate matrix and confirms each result a second way.
+
+\textbf{Simulations with a known answer.} In both simulations the estimates land within two standard errors of the truth, the errors shrink like $1/\sqrt n$ (log--log slopes between $\simBslopeLam$ and $\simBslopeSub$), and the false-alarm rate follows Hotelling's prediction \eqref{eq:hotelling}, reaching $\simAfarFiveK$ at $n=5000$ against $\simAhotFiveK$ predicted. Stress tests that break one assumption at a time fail exactly as the theory says. \Cref{fig:errn} and Appendix~\ref{app:validation} give the details.
+
+\textbf{The real data against the libraries.} Our eigenvalues match \texttt{np.linalg.eigh} to a relative $\realLamRel$, the eigenvectors to $\realVecDiffK$ and scikit-learn's \texttt{PCA} to $\realSkDiff$, all at rounding level. The verification table in Appendix~\ref{app:extra} collects every comparison; every row passes except two, the false-alarm rates on the real data, which are the main finding of the next section.
+
+%% =====================================================================
+\section{Results and Analysis}
+\label{sec:results}
+
+\subsection{Experimental Setup, Metrics and Baselines}
+\textbf{Metrics.} The \emph{false-alarm rate} (FAR) is the share of held-out normal scans that get flagged; it should be close to $\alpha$, within three standard errors $3\sqrt{\alpha(1-\alpha)/m_0}$. The \emph{AUC} measures how well a score ranks pneumonia scans above normal ones, whatever the threshold:
+\begin{equation}
+  \mathrm{AUC}=\frac{1}{m_0m_1}\sum_{a\in\text{normal}}\ \sum_{b\in\text{pneumonia}}\Bigl(\mathbb 1[s_b>s_a]+\tfrac12\,\mathbb 1[s_b=s_a]\Bigr),
+  \label{eq:auc}
+\end{equation}
+the chance that a random pneumonia scan scores higher than a random normal scan \citep{hanley1982}; $0.5$ is guessing and $1$ is perfect, and an AUC below one half means pneumonia scans look \emph{more} normal to the model than normal scans do. We also report the sensitivity (share of pneumonia scans flagged), the specificity (share of normal test scans that are not flagged) and the precision (share of flagged scans that really are pneumonia).
+
+\textbf{Baselines and scenarios.} We compare our detector with guessing, with the reconstruction error \eqref{eq:recon}, with the same Gaussian on all 784 pixels (no PCA), with per-image normalisation before PCA (each image standardised to mean $0$ and standard deviation $1$, after which the $90\%$ rule gives $k=\realKnorm$; the project instructions ask for results with and without a transform), and with $k=\qTwoKval$, the number of components the validation split prefers. The scenarios are $\alpha\in\{0.01,0.05\}$, nine values of $k$ from $2$ to $100$, and the validation split against the test split; the predictions we test are $\alpha$ itself and Hotelling's correction \eqref{eq:hotelling}.
+
+\subsection{Main Results}
+\textbf{What PCA learns.} The first component explains $\realCumOne$ of the variance, the first ten $\realCumTen$ and the first twenty $\realCumTwenty$; the $90\%$ rule gives $k=\realK$ ($\realCumK$). The eigen-images in \cref{fig:pca} show what the components mean. PC1 has the same sign over the whole image and is strongest near the borders: it measures how bright the scan is (its exposure); its score has a rank correlation of $\qFiveRhoPCOne$ with the mean brightness of the image. PC2 contrasts the shoulders with the sides of the chest, so it tracks where the chest sits in the frame, and PC3 loads on the top edge of the image. The biggest differences between normal scans are about how the picture was taken, not about the lungs.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\linewidth]{real_scree.pdf}\\[2pt]
+  \includegraphics[width=0.84\linewidth]{real_eigenimages.pdf}
+  \caption{What PCA learns from the $\realNtrain$ normal training scans. Top: scree plot and cumulative explained variance; the dashed line marks $k=\realK$. Bottom: the mean image and the first eight eigen-images (red and blue are positive and negative loadings).}
+  \label{fig:pca}
+\end{figure}
+
+\textbf{The promise breaks.} \Cref{tab:far} compares predicted and observed false alarms. At $\alpha=0.05$ the model flags $\realFarHeldfive$ of the held-out normal scans, where it promised $0.05$ and Hotelling's correction predicts $\realHotfive$: in everyday terms, it promised to flag about one healthy scan in twenty and actually flagged about three in ten. At $\alpha=0.01$ the rate is $\realFarHeldone$ against $\realHotone$. Even the training scans the model was fitted on are flagged $\realFarTrainone$ of the time at $\alpha=0.01$, so the threshold is wrong before any new data come in. Test normal scans are flagged more often than validation ones ($\realFarTestfive$ against $\realFarValfive$ at $\alpha=0.05$), a first sign that the test split is different.
+
+\begin{table}[htbp]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{Predicted and observed false-alarm rates (FAR) with $k=\realK$, and detection on the test split.}
+\label{tab:far}
+\begin{tabular}{@{}cccccccccc@{}}
+  \toprule
+  $\alpha$ & $\tau_\alpha$ & pred.\ ($\chi^2$) & pred.\ \eqref{eq:hotelling} & FAR train & FAR val & FAR test & FAR held-out & sensitivity & precision \\
+  \midrule
+  \realFarRows
+  \bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Detection.} \Cref{tab:baselines} compares our detector with the baselines. On raw pixels the AUC of $d^2$ is $\realAuc$, barely above guessing (\cref{fig:roc}), and at $\alpha=0.05$ the precision is $\realPrecfive$, below the share of pneumonia scans in the test split ($\realPneuShare$): a flag says almost nothing about pneumonia. On the test split alone the detector even flags normal scans more often than pneumonia scans at both thresholds ($\realFarTestfive$ against $\realSensfive$ at $\alpha=0.05$, $\realFarTestone$ against $\realSensone$ at $\alpha=0.01$), so at these operating points it does worse than flagging at random; its AUC of $\realAuc$ comes from other thresholds. The reconstruction error is worse than guessing (AUC $\realAucRec$), and the Gaussian on all 784 pixels flags every held-out scan. Per-image normalisation is the one change that helps a lot: the AUC rises to $\realAucNorm$ and the sensitivity at $\alpha=0.05$ to $\qFourNormSensfive$, although the false-alarm rate stays far above $\alpha$ (\cref{tab:baselines}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{Our detector against the baselines. FAR (held-out) is on all $\realHeldNormalN$ held-out normal scans, FAR (test) on the $\realTestNormal$ test normal scans, and sensitivity on the $\realTestPneuN$ test pneumonia scans, all at $\alpha=0.05$ unless noted. On the test split, a method beats random flagging only where its sensitivity is above its FAR (test).}
+\label{tab:baselines}
+\begin{tabularx}{\linewidth}{@{}Xcccc@{}}
+  \toprule
+  \textbf{Method} & \textbf{AUC} & \textbf{FAR (held-out)} & \textbf{FAR (test)} & \textbf{Sensitivity} \\
+  \midrule
+  Guessing (flag $5\%$ at random) & $0.500$ & $0.050$ & $0.050$ & $0.050$ \\
+  $d^2$, raw pixels, $k=\realK$ (our method) & $\realAuc$ & $\realFarHeldfive$ & $\realFarTestfive$ & $\realSensfive$ \\
+  $d^2$, raw pixels, $k=\qTwoKval$ (chosen on the validation split) & $\qTwoTestAucKval$ & $\qTwoFarKval$ & $\qTwoFarTestKval$ & $\qTwoSensKval$ \\
+  $d^2$, per-image normalised, $k=\realKnorm$ & $\realAucNorm$ & $\qFourNormFarfive$ & $\qFourNormFarTestfive$ & $\qFourNormSensfive$ \\
+  Reconstruction error $e(x)$, $k=\realK$ (threshold: $95\%$ training quantile) & $\realAucRec$ & $\qThreeFarE$ & $\qThreeFarTestE$ & $\qThreeSensE$ \\
+  $d^2$ on all $784$ pixels, no PCA ($\chi^2_{784}$ threshold) & $\qOneAuc$ & $\qOneFarHeld$ & $\qOneFarTest$ & $\qOneSens$ \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\linewidth]{real_roc_scores.pdf}
+  \caption{Detection on the test split with $k=\realK$. Left: ROC curves of both scores, with the operating points $\alpha=0.01$ and $0.05$. Right: $d^2$ for test normal and test pneumonia scans, with the $\chi^2_k$ density and the threshold $\tau_{0.05}$; the two classes overlap almost completely.}
+  \label{fig:roc}
+\end{figure}
+
+\subsection{Interpretation of Results}
+\label{sec:interpretation}
+\begin{description}[nosep,leftmargin=3em,style=nextline]
+  \item[RQ1] \emph{Yes, the implementation is correct.} Every comparison with NumPy and scikit-learn is at rounding level (eigenvectors to $\realVecDiffK$, eigenvalues to a relative $\realLamRel$), the hand-worked example matches exactly, and the simulated errors shrink with log--log slopes between $\simBslopeLam$ and $\simBslopeSub$, against the $-0.5$ of theory.
+  \item[RQ2] \emph{No, the promise does not hold on real X-rays.} At $\alpha=0.05$ the false-alarm rate is $\realFarHeldfive$, far outside $0.05\pm\realThreeSEheldfive$; at $\alpha=0.01$ it is $\realFarHeldone$. Hotelling's correction explains only a small part of the gap ($\realHotfive$ and $\realHotone$).
+  \item[RQ3] \emph{Weakly, and only after normalisation.} The AUC of $d^2$ is $\realAuc$ on raw pixels, just above guessing, and at our thresholds it flags test normal scans more often than test pneumonia scans; the reconstruction error is below it ($\realAucRec$). Per-image normalisation raises the AUC to $\realAucNorm$.
+  \item[RQ4] \emph{A1, A3 and A6 hold; A2, A4 and A5 fail} (\cref{tab:assump}). The scores are heavy-tailed, the test split is shifted, and the largest components describe exposure and position rather than the lungs. Normalisation fixes part of A5 (detection) but not A2 (calibration).
+\end{description}
+
+\subsection{Limitations, Sensitivity and Applicability}
+\label{sec:limits}
+\textbf{Why the threshold fails.} The assumption checks (\cref{tab:assump}) explain the numbers above. The scores are heavy-tailed (A2): $\realNormRej$ of the $\realK$ components fail the D'Agostino test, and $d^2$ is smaller than $\chi^2_k$ in the bulk (median $\realMedTrain$ against $\realChiMed$) but much larger in the upper tail (99th percentile $\realQnine$ against $\tau_{0.01}=\realTauone$), right where the threshold sits (\cref{fig:qq}). It is the same pattern as the $t_3$ stress test. The test split is shifted (A4): its normal scans have a median $d^2$ of $\realMedTest$ against $\realMedTrain$ in training (KS $p=\realKsTwoTest$), while the validation normals match the training ones ($p=\realKsTwoVal$). And A6 is weaker than it looks: for $\realNclose$ of the $\realK$ neighbouring pairs, including the pair at our cut ($\lambda_{k+1}/\lambda_k=\realRatioKk$), the eigenvalues are closer than one sampling standard error, so which directions enter the subspace can shift a little from sample to sample.
+
+\textbf{Sensitivity to $k$ and $\alpha$.} False alarms grow steadily with $k$ (\cref{fig:ksens}): each extra component adds a term $z_j^2/\hat\sigma_j^2$ that averages one on the training scans, but for the later components $\hat\sigma_j^2$ is small, so a small shift between the splits or a heavy tail becomes a large term. \Cref{sec:q2} covers what $k$ does to the AUC: no $k$ gives both a false-alarm rate near $\alpha$ and useful detection. Changing $\alpha$ only moves the operating point along the same weak ROC curve (\cref{fig:roc}), and normalisation helps detection, not calibration (\cref{tab:baselines}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\linewidth]{real_k_sensitivity.pdf}
+  \caption{Sensitivity to $k$ at $\alpha=0.05$. Left: observed false-alarm rate on the held-out normals against Hotelling's prediction. Right: sensitivity on the test pneumonia scans and AUC, with the guessing level $0.5$.}
+  \label{fig:ksens}
+\end{figure}
+
+\textbf{Limitations.} At $28\times28$ pixels much of the detail a radiologist would use is gone. All scans are paediatric and come from one collection, and the official test split is already shifted, so the results may not carry over to adults or other hospitals. The data have no patient IDs, so we cannot rule out several scans of the same child (A1 is only partly checked). We compared one family of linear-Gaussian methods with chance and with each other, not with a stronger model.
+
+\textbf{Applicability.} As it stands the detector should not be used for screening: its false-alarm rate is far from the stated one, and it misses most pneumonia at our threshold (\cref{sec:q4}). The parts that would carry over are the from-scratch pipeline, the habit of checking each assumption, and the normal-only design, which makes it cheap to recalibrate on a new hospital's normal scans (\cref{sec:q5}).
+
+%% =====================================================================
+\section{Answers to the Assigned Report Questions}
+\label{sec:questions}
+
+\subsection[Question 1]{Question 1: Our pipeline, and why we reduce the dimension first}
+\label{sec:q1}
+\textbf{Question.} Describe your pipeline: preprocessing of X-ray images, PCA dimensionality reduction, then fitting a multivariate normal on normal X-rays. Why reduce the dimension first instead of fitting a Gaussian to raw pixels?
+
+\textbf{Answer.} The pipeline is \cref{alg:fit,alg:score} (\cref{fig:pipeline}). We scale every pixel to $[0,1]$, flatten each image to a 784-vector, keep the $\realNtrain$ normal training scans, centre them, find the top eigenvectors of their covariance by power iteration, keep $k=\realK$ of them by the $90\%$ rule, fit a multivariate normal to the $\realK$ scores by maximum likelihood, and flag a new scan when $d^2>\tau_\alpha$.
+
+We reduce the dimension first because a Gaussian on raw pixels cannot be estimated from this data. It has $p+p(p+1)/2=\qOneParams$ parameters to learn from $n=\realNtrain$ scans, about a third of all $\qOneDataValues$ pixel values we have; the model on $\realK$ scores has $\qOneParamsK$. Neighbouring pixels are strongly correlated, so the $784\times784$ covariance has eigenvalues down to $\qOneLamMin$ and a condition number of $\qOneCond$, against $\realCondK$ for $\Sh$ in PCA space. Dividing by tiny, badly estimated variances blows up $d^2$ for any new scan. We tried it: with the $\chi^2_{784}$ threshold ($\tau_{0.05}=\qOneTau$) the raw-pixel model flags $\qOneFarTrain$ of its own training scans but $\qOneFarHeld$ of the held-out normal scans (median $d^2$ of $\qOneMedHeld$ against $\qOneMedTrain$ on the training scans), and Hotelling's law \eqref{eq:hotelling} with $k=784$ predicts the same, $\qOneHot$. It flags everything, and its AUC is $\qOneAuc$ (\cref{tab:baselines}). PCA keeps $90\%$ of the variance in $\realK$ well-estimated directions and drops the hundreds of noisy ones, which is what makes the covariance invertible and the threshold meaningful.
+
+\subsection[Question 2]{Question 2: Choosing the number of components, and its effect on the AUC}
+\label{sec:q2}
+\textbf{Question.} How did you choose the number of principal components, and how does that choice affect detection performance (AUC) of abnormal X-rays?
+
+\textbf{Answer.} We chose $k$ by the smallest number of components that keeps $90\%$ of the variance of the normal training scans, a rule we fixed in advance that uses no labels. It gives $k=\realK$ ($\realCumK$ of the variance); the scree plot has no clear elbow (\cref{fig:pca}), so we kept the rule. The choice matters for detection (\cref{tab:kval}, \cref{fig:ksens}). With very few components the test AUC is below one half, because those components describe exposure and position, and it drops below one half again at $k=100$ (\cref{tab:kval}). It peaks at $k=\realBestKauc$ ($\realBestAuc$) and falls slowly after that, to $\realAuc$ at our $k=\realK$, while false alarms keep growing with $k$.
+
+Picking the $k$ with the best test AUC would use the test labels, so we also let the validation split choose: its AUC peaks at $k=\qTwoKval$ ($\qTwoValAucBest$), which gives a test AUC of $\qTwoTestAucKval$ and fewer false alarms ($\qTwoFarKval$ at $\alpha=0.05$, \cref{tab:baselines}). So a label-based choice of $k=\qTwoKval$ would have been better than the $90\%$ rule, and it is found without touching the test split. Notice also that every $k$ scores much higher on validation than on test ($\qTwoValAucK$ against $\realAuc$ at $k=\realK$): the test split is shifted (A4), and that costs more AUC than any choice of $k$ gains.
+
+\begin{table}[htbp]
+\centering\small
+\caption{AUC against the number of components. The validation split chooses $k$; the test split measures it.}
+\label{tab:kval}
+\begin{tabular}{@{}cccc@{}}
+  \toprule
+  $k$ & variance kept & AUC (validation) & AUC (test) \\
+  \midrule
+  \qKvalRows
+  \bottomrule
+\end{tabular}
+\end{table}
+
+\subsection[Question 3]{Question 3: Mahalanobis distance against reconstruction error}
+\label{sec:q3}
+\textbf{Question.} Compare two anomaly scores: Mahalanobis distance in PCA space and the PCA reconstruction error. Which one detects abnormal X-rays better, and do they catch different cases?
+
+\textbf{Answer.} $d^2$ \eqref{eq:d2} measures unusual values \emph{inside} the $\realK$-dimensional subspace and $e(x)$ \eqref{eq:recon} the part of the scan \emph{outside} it. Measured by the AUC, which looks at all thresholds at once, $d^2$ is better: $\realAuc$ against $\qThreeAucE$. The reconstruction error is worse than guessing because pneumonia scans are reconstructed slightly \emph{better} than normal ones (the haze of pneumonia makes the lungs smoother, so it does not leave a large residual); turned the other way round, it would rank the scans with an AUC of $1-\qThreeAucE$. Neither score separates the classes well on raw pixels.
+
+To compare them at one operating point we gave each score the threshold that flags $5\%$ of the training normals ($d^2>\qThreeTd$ and $e(x)>\qThreeTe$). Then $d^2$ flags $\qThreeSensD$ of the test pneumonia scans and $\qThreeFarTestD$ of the test normal scans, and $e(x)$ flags $\qThreeSensE$ and $\qThreeFarTestE$: both flag the shifted test normals more often than pneumonia. They catch partly different cases (\cref{fig:overlap}). The two scores are correlated (rank correlation $\qThreeRhoAll$ over all test scans, $\qThreeRhoP$ among pneumonia scans), because a scan that is unusual inside the subspace tends to leave a large residual too. But of the $\qThreeEither$ pneumonia scans flagged by at least one score, $\qThreeBoth$ are flagged by both, $\qThreeDonly$ only by $d^2$ and $\qThreeEonly$ only by $e(x)$ (overlap $\qThreeJaccard$). Simulation~B shows the case $d^2$ is built for: abnormalities inside the subspace are caught by $d^2$ (AUC $\simBauc$) and missed by $e(x)$ (AUC $\simBaucRec$). The reconstruction error is built for the opposite case, changes outside the subspace, so the right score depends on where the disease changes the image (A5).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.52\linewidth]{final_score_overlap.pdf}
+  \caption{The two scores of every test scan. The dashed and dotted lines are thresholds that flag $5\%$ of the training normals; scans to the right are flagged by $d^2$, scans above by $e(x)$. The scores are correlated, and pneumonia and normal scans overlap everywhere.}
+  \label{fig:overlap}
+\end{figure}
+
+\subsection[Question 4]{Question 4: Sensitivity, specificity and the screening threshold}
+\label{sec:q4}
+\textbf{Question.} Report sensitivity and specificity at your chosen threshold. In a medical screening setting, which error matters more, and how did that shape your threshold choice?
+
+\textbf{Answer.} \Cref{tab:sensspec} gives both. At our main threshold ($\chi^2$, $\alpha=0.05$, $\tau=\realTaufive$) the sensitivity is $\qFourSensfive$ and the specificity is $\qFourSpecTestfive$ on the test normal scans ($\qFourSpecHeldfive$ on all held-out normal scans); at $\alpha=0.01$ they are $\qFourSensone$ and $\qFourSpecTestone$.
+
+In screening, a false negative matters more: a missed pneumonia goes untreated, while a false alarm costs a second look by a radiologist. Our threshold was not chosen for screening. The project's question was whether the chi-squared threshold keeps its stated false-alarm rate, so we set the threshold by the false-alarm rate on normal scans ($\alpha$), and at $\alpha=0.05$ it catches only about a third of the pneumonia scans. For screening we would set the threshold by a target sensitivity instead. Choosing it on the validation split so that $90\%$ of the validation pneumonia scans are flagged gives a test sensitivity of $\qFourScreenSensRaw$ but a specificity of only $\qFourScreenSpecRaw$ on raw pixels: $\qFourScreenFPRaw$ of the $\realTestNormal$ normal test scans are flagged, and $\qFourScreenFNRaw$ pneumonia scans are still missed. With per-image normalisation the same rule keeps the sensitivity at $\qFourScreenSensNorm$ and raises the specificity to $\qFourScreenSpecNorm$. So the detector can reach screening-level sensitivity, but only at a high price in false alarms, which is another way of seeing its weak AUC.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Sensitivity (test pneumonia scans) and specificity (test normal scans) at four thresholds. The screening thresholds are set on the validation split to catch $90\%$ of its pneumonia scans; the test split never influences them.}
+\label{tab:sensspec}
+\begin{tabularx}{\linewidth}{@{}Xccc@{}}
+  \toprule
+  \textbf{Threshold} & $\bm{\tau}$ & \textbf{Sensitivity} & \textbf{Specificity} \\
+  \midrule
+  $\chi^2_{\realK}$, $\alpha=0.05$ (our main threshold) & $\realTaufive$ & $\qFourSensfive$ & $\qFourSpecTestfive$ \\
+  $\chi^2_{\realK}$, $\alpha=0.01$ & $\realTauone$ & $\qFourSensone$ & $\qFourSpecTestone$ \\
+  Screening, raw pixels, $k=\realK$ & $\qFourScreenTauRaw$ & $\qFourScreenSensRaw$ & $\qFourScreenSpecRaw$ \\
+  Screening, per-image normalised, $k=\qFourKnorm$ & $\qFourScreenTauNorm$ & $\qFourScreenSensNorm$ & $\qFourScreenSpecNorm$ \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection[Question 5 (Challenge)]{Question 5 (Challenge): Dataset shift and confounding}
+\label{sec:q5}
+\textbf{Question.} [future work] Your model may flag differences due to scanner, patient position or hospital instead of disease (dataset shift and confounding). How would you test whether it detects true pathology, and how would you make it generalize to images from a different hospital?
+
+\textbf{Answer.} Our position is that, on raw pixels, the model mostly detects \emph{how a scan was taken}, and we already have evidence for it. PC1 is exposure (rank correlation $\qFiveRhoPCOne$ with image brightness) and PC2 is position, so the largest directions the model learns are about acquisition, not anatomy. The normal test scans are flagged more than twice as often as the normal validation scans ($\qFiveFarTest$ against $\qFiveFarVal$ at $\alpha=0.05$), so the score reacts to differences between groups of normal scans. And removing brightness and contrast from each image raises the AUC from $\realAuc$ to $\realAucNorm$: exposure was hiding the disease. One finding surprised us: among normal test scans $d^2$ itself barely follows brightness (rank correlation $\qFiveRhoBright$; $\qFiveRhoBrightNorm$ after normalisation), because $d^2$ divides every component by its own variance. The confounding works through \emph{which} directions PCA keeps and through shifted groups of scans, which makes it easy to miss.
+
+\textbf{Testing for true pathology.} (1) Stratify by acquisition variables (scanner, view, position, exposure; for us, brightness and the PC1 and PC2 scores) and check that the AUC holds inside each stratum. (2) Run a site test: if a simple classifier can predict the source or split of a scan from its scores, the score encodes the site, as \citet{zech2018} found for neural networks. (3) Check where a flag comes from, with the per-component contributions of D6 (\cref{fig:explain}) and with the lungs masked out: a flag that survives without the lungs is not about pneumonia. (4) Use normal scans from a second hospital as a negative control, a group in which there is nothing to find: they should be flagged at rate $\alpha$ and no more.
+
+\textbf{Generalising to another hospital.} Standardise acquisition first (per-image normalisation; histogram equalisation, which spreads the grey levels evenly over the full range; cropping to the lungs), then recalibrate on the new site. The normal-only design makes this cheap: a few hundred of the new hospital's \emph{normal} scans are enough to refit $\xbar$, $W_k$, $\muh$ and $\Sh$, or at least to replace the chi-squared threshold by the empirical $(1-\alpha)$ quantile of $d^2$, with no disease labels. Better still, fit on normal scans pooled from several hospitals, so that site differences become part of ``normal'', and always test on a hospital held out completely, such as NIH ChestX-ray8 \citep{wang2017chestxray8}. Whether any linear-Gaussian model on $28\times28$ pixels can separate pathology from acquisition at all is the open question that such a test would answer.
+
+%% =====================================================================
+\section{Conclusions and Future Work}
+\label{sec:conclusion}
+We asked whether a model can learn what normal chest X-rays look like from normal scans alone and flag the rest. Our answer has two parts. The method can be built exactly and works as designed when its assumptions hold: on simulated data it recovers the truth, matches the libraries to rounding level, and flags normal points at the rate it predicts. On raw chest X-rays it fails on both counts: it flags $\realFarHeldfive$ of the held-out normal scans where it should flag $0.05$, and it barely separates pneumonia from normal scans (AUC $\realAuc$). Normalising each image raises the AUC to $\realAucNorm$, a real improvement, but the threshold still needs fixing. We expected the math and the code to be the hard part; once the checks passed, the real difficulty was the data. A chi-squared threshold is only as good as the normality behind it, and PCA faithfully found the largest variation, which in these X-rays is how the picture was taken, not the disease.
+
+\textbf{Future work.}
+\begin{itemize}[nosep]
+  \item \textbf{Calibrate the threshold on held-out normal scans} (A2, A4): use the empirical $(1-\alpha)$ quantile of $d^2$ on normal scans the model has not seen, and recalibrate on every new site (\cref{sec:q5}).
+  \item \textbf{Model the heavy tails} (A2): replace the normal model by a multivariate $t$ distribution, or use a covariance estimate that is less sensitive to extreme scans.
+  \item \textbf{Remove acquisition effects before PCA} (A5): keep per-image normalisation, add lung cropping and histogram equalisation, choose $k$ on the validation split, and try higher-resolution images.
+  \item \textbf{Measure the cost of the normal-only setting}: compare with a simple supervised baseline on the same splits, and test everything on a hospital held out completely.
+\end{itemize}
+
+%% =====================================================================
+\section{Team Member Contributions}
+\label{sec:contributions}
+We split the work so that each of us owned the same estimated effort over the two build iterations (27 hours each: 14 in Iteration~2 and 13 in Iteration~3, listed item by item in the Excel plan in the repository), and every item had a second member as checker. Each of us owned part of the math and part of the code (\cref{tab:contributions}). Our Iteration~2 and~3 reports, which we submitted earlier, list Prathmesh as ``Pratham Pise''.
+
+\begin{table}[H]
+\centering\small
+\caption{Contribution of each team member. The shares follow the equal planned effort of 27 hours each.}
+\label{tab:contributions}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xc@{}}
+  \toprule
+  \textbf{Member} & \textbf{Specific contributions} & \textbf{Share} \\
+  \midrule
+  Achintya Shah & Code and repository lead. Iteration~2: derivations D3 and D6, remark R1 and the maximum-likelihood question (Q1); the algorithm written as math; loading and describing the data (\cref{sec:data}); the repository, the Overleaf project and the README. Iteration~3: the multivariate normal functions (maximum likelihood, Cholesky, Gauss--Jordan, Mahalanobis), the simulation test and stress tests, \texttt{run\_real.py} with the library comparison (\cref{sec:validation}), and Q1 (Steps 8--10 of the worked example). Final presentation: the mathematics, the results, the challenges, the limitations and the conclusions. & $\approx33\%$ \\
+  Tanay Mihani & Mathematics lead and project leader in Iteration~2. Iteration~2: the notation, the definitions and the link between the data and the math; derivations D1, D4 and D8 and questions Q2, Q3 and Q5; the Excel plan. Iteration~3: the PCA functions, the assumption checks (\cref{sec:limits}), questions Q3 to Q5 and the PCA questions of the course's Project~4. Final phase: the demo script (\texttt{src/demo.py}) and the analysis behind \cref{sec:questions} (\texttt{src/report\_questions.py}); re-ran every script to check the numbers in the report and the slides. Final presentation: the data, the method and the live demo. & $\approx33\%$ \\
+  Prathmesh Pise & Report and presentation lead and project leader in Iteration~3. Iteration~2: the assumptions; derivations D2, D5 and D7, remark R2 and question Q4; both simulations. Iteration~3: the worked example with \texttt{small\_example.py}, the evaluation functions, the verification table (Appendix~\ref{app:extra}), the README and the Excel plan, and Q2. Final phase: this report and the presentation slides, and the final push of the repository to GitHub. Final presentation: the opening, the team and the motivation. & $\approx33\%$ \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+We split the talk on 2 December 2026 by slides, not by roles, and all three of us took the questions.
+
+%% =====================================================================
+%%  REFERENCES
+%% =====================================================================
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+%% =====================================================================
+\appendix
+\section{Code and Reproducibility}
+\label{app:code}
+\textbf{Repository:} \coderepo
+
+{\raggedright\textbf{This report on Overleaf (read-only):} \overleafproject\par}
+
+The repository holds all of our code, a \texttt{requirements.txt} file and a README that explains how to set up the environment. The data are not stored in the repository; \texttt{src/load\_data.py} downloads them from Zenodo. From the repository root, these commands regenerate every number, table and figure in this report (seeds are fixed, so the numbers repeat exactly; only the printed run times change):
+\begin{lstlisting}[language=bash,numbers=none,basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true]
+git clone https://github.com/tanaymihani/Detecting-Abnormal-Chest-X-Rays.git
+cd Detecting-Abnormal-Chest-X-Rays
+pip install -r requirements.txt
+python src/load_data.py         # downloads and describes the data
+python src/small_example.py     # the four-point example, exact fractions
+python src/check_simulation.py  # simulations, errors against n, stress tests
+python src/run_real.py          # real data, library checks, assumptions
+python src/report_questions.py  # the numbers of Section 6
+python src/demo.py              # the presentation demo (prints only)
+cd docs && latexmk -pdf final_report.tex     # this report
+\end{lstlisting}
+Each script writes its numbers to \texttt{docs/generated/*.tex} and its figures to \texttt{figures/}. \texttt{run\_real.py} makes \cref{fig:pca,fig:roc,fig:qq,fig:ksens,fig:explain} and \cref{tab:far}; \texttt{check\_simulation.py} makes \cref{fig:errn}; \texttt{load\_data.py} makes \cref{fig:data} and \cref{tab:data}; \texttt{report\_questions.py} makes \cref{fig:overlap} and \cref{tab:kval,tab:sensspec}; and \cref{tab:baselines} combines numbers from both. \texttt{report\_questions.py} also checks that every number it shares with \texttt{run\_real.py} is identical. The full derivations (D1--D8, R1--R2 and the Iteration~2 and~3 questions) are in our Iteration~2 and~3 reports in \texttt{docs/}.
+
+\begin{table}[h]
+\centering\small
+\caption{Modules and scripts in \texttt{src/}, and where their results appear.}
+\label{tab:modules}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xl@{}}
+  \toprule
+  \textbf{File} & \textbf{Responsibility} & \textbf{Report} \\
+  \midrule
+  \texttt{methods.py} & the method: \texttt{my\_center}, \texttt{my\_covariance}, \texttt{my\_power\_eigs}, \texttt{my\_choose\_k}, \texttt{my\_project}, \texttt{my\_mle}, \texttt{my\_cholesky}, \texttt{my\_forward\_sub}, \texttt{my\_mahalanobis2}, \texttt{my\_reconstruction\_error}, \texttt{my\_rates}, \texttt{my\_auc} and more & \cref{sec:formulation,sec:algorithm} \\
+  \texttt{load\_data.py} & downloads, checks and describes PneumoniaMNIST & \cref{sec:data} \\
+  \texttt{simulate.py} & simulated data with a known truth & \cref{sec:validation} \\
+  \texttt{utils.py} & the course's \texttt{report()} comparison printer and the writer for report numbers & all \\
+  \texttt{small\_example.py} & the four-point example in exact fractions & \cref{sec:validation} \\
+  \texttt{check\_simulation.py} & both simulations, errors against $n$, stress tests & \cref{sec:validation} \\
+  \texttt{run\_real.py} & real data: PCA, the normal model, library checks, assumptions, $k$ and the transform & \cref{sec:results} \\
+  \texttt{report\_questions.py} & the extra numbers for the five assigned questions & \cref{sec:questions} \\
+  \texttt{demo.py} & the live demo of our presentation (prints only) & Appendix~\ref{app:code} \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+
+\section{Additional Derivations, Figures and Tables}
+\label{app:extra}
+\subsection{Validation details}
+\label{app:validation}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\linewidth]{sim_error_vs_n.pdf}
+  \caption{Simulations with a known answer. Left: mean error against the truth on log--log axes, with a slope $-\frac12$ reference line. Right: observed false-alarm rate on fresh data against Hotelling's prediction \eqref{eq:hotelling}, which approaches $\alpha=0.05$ as $n$ grows.}
+  \label{fig:errn}
+\end{figure}
+
+In Simulation~A the estimates land within sampling error (the largest errors are $\simAmuZ$ and $\simASigZ$ standard errors); our Cholesky factor, Gauss--Jordan inverse and $d^2$ match NumPy to $\simALdiff$, $\simAinvdiff$ and $\simAdiffdtwo$ (largest absolute differences); and the false-alarm rate at $\alpha=0.01$ is $\simAfarInone$, with the QQ plot on the $\chi^2_5$ line (KS $p=\simAks$). In Simulation~B power iteration recovers every eigenvalue within $\simBmaxZ$ standard errors and agrees with \texttt{eigh} to $\simBlamdiff$; abnormal images that differ only inside the subspace are caught by $d^2$ (AUC $\simBauc$) and missed by the reconstruction error (AUC $\simBaucRec$). Over $n$ from $50$ to $5000$ the errors fall with log--log slopes $\simAslopeMu$, $\simAslopeSig$, $\simBslopeLam$ and $\simBslopeSub$, all close to the $-\frac12$ of a $1/\sqrt n$ rate (\cref{fig:errn}), and the false-alarm rate follows Hotelling's prediction \eqref{eq:hotelling}: $\simAfarFifty$ against $\simAhotFifty$ at $n=50$, and $\simAfarFiveK$ against $\simAhotFiveK$ at $n=5000$.
+
+\textbf{The real data against the libraries.} Our eigenvalues match \texttt{np.linalg.eigh} to a relative error of $\realLamRel$, the sign-aligned eigenvectors to $\realVecDiffK$, the subspace to $\realSubDiff$, and scikit-learn's \texttt{PCA} to $\realSkDiff$. The eigenvectors agree less closely than the eigenvalues for two reasons: power iteration stops once a step changes $w$ by less than $\realTol$, and an eigenvalue computed as $w\T Cw$ is far less sensitive to a small error in $w$ than $w$ itself, because the error enters squared. Our Cholesky factor and $d^2$ match NumPy to $\realLdiff$ and to a relative $\realDtwoRel$.
+
+\textbf{Breaking the assumptions on purpose.} Data from a multivariate $t_3$ distribution give false-alarm rates of $\simTfarone$ at $\alpha=0.01$ and $\simTfarfive$ at $\alpha=0.05$, far outside $\alpha\pm3$ standard errors (A2); an exact copy of one feature makes $\cond(\Sh)=\simAcondDup$ and stops our Cholesky (A3); with two equal true variances the matching components mix, but $d^2$ stays the same in any basis of their plane, to $\simEdtwo$, as D8 says (A6). Every comparison is collected in the verification table below.
+
+\subsection{The cost of each step}
+\label{app:cost}
+Forming $C$ costs $np^2\approx\realOpsFour$ multiply-adds. One power-iteration step costs about $p^2$ multiply-adds for $Cw$ plus $2pj$ for re-orthogonalising against the $j$ directions already found, and the $\realKmax$ components took $\realItsSum$ steps in total (median $\realItsMed$ per component, at most $\realItsMax$, the slow ones being those with close eigenvalues), about $\realOpsFive$ multiply-adds, or $\realPowerSec$\,s on a laptop. The rest is cheap: the maximum-likelihood fit costs $\bigO(nk^2)$, the Cholesky factorisation $\bigO(k^3)$ and scoring one scan $\bigO(pk+k^2)$. The largest arrays are the images themselves: all $5856$ images as floating-point numbers take about 37\,MB, the $\realNtrain$ training scans about 7.6\,MB, and $C$, with $784^2$ entries, about 5\,MB. The whole real-data run takes about $\realRuntime$\,s.
+
+\subsection{Assumption checks on the X-rays}
+\Cref{fig:qq} shows why assumption A2 fails (\cref{sec:limits}): the training and held-out $d^2$ bend away from the $\chi^2_k$ line, and so do the standardised scores of the leading components.
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{real_qq.pdf}
+  \caption{QQ plots on the real data: training and held-out normal $d^2$ against $\chi^2_k$ (left, log axes), and the standardised scores of PC1 to PC4 against $\mathcal N(0,1)$. Points off the dashed line mean the normal model does not fit.}
+  \label{fig:qq}
+\end{figure}
+
+\subsection{Verification table}
+Our scripts write every row below to \texttt{docs/generated/}.
+{\footnotesize\setlength{\tabcolsep}{4.5pt}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{3.6cm}c@{}}
+\caption{Verification table: every check of the code against a library, a known answer or the theory.}\label{tab:verif}\\
+\toprule
+Data & Quantity & Compared with & Difference & Pass?\\\midrule\endfirsthead
+\caption[]{Verification table (continued).}\\
+\toprule
+Data & Quantity & Compared with & Difference & Pass?\\\midrule\endhead
+\smallVerifRows
+\rows{verif_sim}
+\realVerifRows
+\bottomrule
+\end{longtable}}
+\noindent The only rows that do not pass ($\realNfail$ of them) are the false-alarm rates on the real data. They are not errors in the code, which agrees with the libraries in every other row; they are the finding of \cref{sec:results} that the $\chi^2$ threshold is miscalibrated on real images, because A2 and A4 fail. Two real-data differences, for the Cholesky factor and the inverse, are far below the machine precision of about $10^{-16}$: because $\Sh$ is diagonal up to rounding (D6), our code and NumPy compute exactly the same diagonal entries, and only rounding-level off-diagonal entries remain.
+
+\subsection{Explaining a flag}
+Because $\Sh$ is diagonal on the training data (D6), $d^2=\sum_j(z_j-\muh_j)^2/\hat\sigma_j^2$ is a sum of one term per eigen-image, so every flag can be traced back to the components that caused it (\cref{fig:explain}). For the three test pneumonia scans with the largest $d^2$, PC1 to PC3 together contribute only \realExplainLowShare{} of the total (one share for each scan), and over all test pneumonia scans the largest average shares come from \realTopContrib. No single eigen-image carries the decision.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.86\linewidth]{real_explain.pdf}
+  \caption{The three test pneumonia scans with the largest $d^2$: the scan, its reconstruction from $k=\realK$ components, the residual, and the contribution of each component to $d^2$.}
+  \label{fig:explain}
+\end{figure}
+
+\end{document}

@@ -9,17 +9,30 @@ Both are at the same Euclidean distance sqrt(2) from the mean.
 
 Run:  python src/small_example.py
 """
+
 from fractions import Fraction as F
 from math import isqrt, sqrt, log
 import numpy as np
 
-from methods import (my_center, my_covariance, my_power_eigs, my_project, my_mle,
-                     my_inverse, my_ldl, my_cholesky, my_mahalanobis2,
-                     my_mahalanobis2_ldl, my_reconstruction_error)
+from methods import (
+    my_center,
+    my_covariance,
+    my_power_eigs,
+    my_project,
+    my_mle,
+    my_inverse,
+    my_ldl,
+    my_cholesky,
+    my_mahalanobis2,
+    my_mahalanobis2_ldl,
+    my_reconstruction_error,
+)
 from utils import report, sci, Macros, GEN
+from config import LIB_TOL
 
 
 def show(title, M):
+    """Print a matrix of exact fractions under a title, one row per line."""
     M = np.atleast_2d(np.asarray(M, dtype=object))
     print(f"\n{title}")
     for row in M:
@@ -67,8 +80,10 @@ for l in lam:
     v = np.array([-M[0, 1], M[0, 0]], dtype=object)
     v = v / v[0] if v[0] != 0 else v
     vecs.append(v)
-    print(f"        lambda = {l}: C - lambda I = {[[str(a) for a in row] for row in M]}"
-          f"  ->  v = {[str(a) for a in v]} (normalise by sqrt({v @ v}))")
+    print(
+        f"        lambda = {l}: C - lambda I = {[[str(a) for a in row] for row in M]}"
+        f"  ->  v = {[str(a) for a in v]} (normalise by sqrt({v @ v}))"
+    )
 print(f"        check C v = lambda v:", [list(C @ v) == list(l * v) for l, v in zip(lam, vecs)])
 print(f"        check v1 . v2 = {vecs[0] @ vecs[1]} (orthogonal, D3)")
 print(f"        check tr(C) = {tr} = lambda_1 + lambda_2 = {lam[0] + lam[1]} (D5)")
@@ -76,7 +91,9 @@ print(f"        explained-variance ratios: {lam[0] / tr}, {lam[1] / tr}")
 
 # PC1 scores: z = X_c w1, w1 = v1/||v1||;  exact in units of 1/sqrt(2)
 raw = Xc @ vecs[0]
-print(f"\n        PC1 scores X_c v1 = {[str(a) for a in raw]}  ->  z_1 = these / sqrt({vecs[0] @ vecs[0]})")
+print(
+    f"\n        PC1 scores X_c v1 = {[str(a) for a in raw]}  ->  z_1 = these / sqrt({vecs[0] @ vecs[0]})"
+)
 print("        = ", [f"{float(a) / sqrt(2):+.4f}" for a in raw])
 
 
@@ -85,13 +102,17 @@ G = Xc.T @ Xc
 trG, detG = G[0, 0] + G[1, 1], G[0, 0] * G[1, 1] - G[0, 1] ** 2
 rG = exact_sqrt(trG * trG - 4 * detG)
 sig2 = [(trG + rG) / 2, (trG - rG) / 2]
-print(f"\nStep 5'. SVD route: s^2 = eig(X_c^T X_c) = {[str(s) for s in sig2]}; s^2/(n-1) = "
-      f"{[str(s / (n - 1)) for s in sig2]}  (= lambda, D4)")
+print(
+    f"\nStep 5'. SVD route: s^2 = eig(X_c^T X_c) = {[str(s) for s in sig2]}; s^2/(n-1) = "
+    f"{[str(s / (n - 1)) for s in sig2]}  (= lambda, D4)"
+)
 # left singular vectors u_j = X_c w_j / s_j  (exact up to the square roots)
 for j, (v, s2_) in enumerate(zip(vecs, sig2)):
-    Xv = Xc @ v                                   # = sqrt(2) s_j u_j, because w_j = v / sqrt(2)
-    print(f"        s_{j+1} = sqrt({s2_}),  v_{j+1} = w_{j+1},  u_{j+1} = X_c w_{j+1} / s_{j+1} = "
-          f"{[str(a) for a in Xv]} / sqrt({Xv @ Xv})")
+    Xv = Xc @ v  # = sqrt(2) s_j u_j, because w_j = v / sqrt(2)
+    print(
+        f"        s_{j+1} = sqrt({s2_}),  v_{j+1} = w_{j+1},  u_{j+1} = X_c w_{j+1} / s_{j+1} = "
+        f"{[str(a) for a in Xv]} / sqrt({Xv @ Xv})"
+    )
 
 # Float versions with the from-scratch power iteration, vs library
 lam_pw, W_pw, it = my_power_eigs(np.asarray(C, float), k=2)
@@ -101,7 +122,7 @@ a_lam, _ = report("power-iteration lambda vs eigh", lam_pw, lam_lib[::-1])
 sgn = np.sign(np.sum(W_pw * V_lib[:, ::-1], axis=0))
 a_vec, _ = report("power-iteration W vs eigh (sign)", W_pw * sgn, V_lib[:, ::-1])
 s_lib = np.linalg.svd(np.asarray(Xc, float), compute_uv=False)
-a_svd, _ = report("s^2/(n-1) vs lambda", s_lib ** 2 / (n - 1), [float(l) for l in lam])
+a_svd, _ = report("s^2/(n-1) vs lambda", s_lib**2 / (n - 1), [float(l) for l in lam])
 # the full SVD from our components: s_j = ||X_c w_j||, u_j = X_c w_j / s_j, V = W
 Xcf = np.asarray(Xc, float)
 Wex = np.column_stack([np.asarray(v, float) / sqrt(float(v @ v)) for v in vecs])
@@ -113,16 +134,22 @@ a_sv, _ = report("singular values vs svd", s_our, s_l)
 a_U, _ = report("U (signs aligned) vs svd", U_our * sg, U_lib)
 a_V, _ = report("V (signs aligned) vs svd", Wex * sg, Vt_lib.T)
 a_rec, _ = report("s1 u1 w1^T + s2 u2 w2^T vs X_c", (U_our * s_our) @ Wex.T, Xcf)
-assert all(list(C @ v) == list(l * v) for l, v in zip(lam, vecs)), "C v = lambda v must hold exactly"
+assert all(
+    list(C @ v) == list(l * v) for l, v in zip(lam, vecs)
+), "C v = lambda v must hold exactly"
 
 # Step 6: explained-variance rule;  Step 7: scores on both components
 cum1 = lam[0] / tr
 k_ex = 1 if cum1 >= F(9, 10) else 2
-print(f"\nStep 6. cumulative explained variance: k=1 -> {cum1}, k=2 -> {(lam[0] + lam[1]) / tr};"
-      f" the 0.90 rule gives k = {k_ex} = p")
+print(
+    f"\nStep 6. cumulative explained variance: k=1 -> {cum1}, k=2 -> {(lam[0] + lam[1]) / tr};"
+    f" the 0.90 rule gives k = {k_ex} = p"
+)
 raw2 = Xc @ vecs[1]
-print(f"Step 7. scores Z = X_c W: PC1 = {[str(a) for a in raw]} / sqrt(2), "
-      f"PC2 = {[str(a) for a in raw2]} / sqrt(2)  (a rotation of X_c, since k = p)")
+print(
+    f"Step 7. scores Z = X_c W: PC1 = {[str(a) for a in raw]} / sqrt(2), "
+    f"PC2 = {[str(a) for a in raw2]} / sqrt(2)  (a rotation of X_c, since k = p)"
+)
 
 # Step 8: MLE of the multivariate normal -----------------------------------------
 mu, S = my_mle(X)
@@ -144,17 +171,23 @@ print("        (Cholesky factor is L = Lt diag(sqrt(D)); sqrt(1/2), sqrt(3/8) ar
 # Step 10: Mahalanobis distances ----------------------------------------------------
 print("\nStep 10. Mahalanobis distances of the new points")
 d2_ldl = my_mahalanobis2_ldl(Qnew, mu, Lt, D)
-route_gap = F(0)                     # largest difference between the exact routes
+route_gap = F(0)  # largest difference between the exact routes
 for qi, q in enumerate(Qnew):
     v = q - mu
     xi = [v[0], v[1] - Lt[1, 0] * v[0]]
     d2_inv = v @ Sinv @ v
     d2_eig = sum((v @ vec) ** 2 / (vec @ vec) / (l * F(n - 1, n)) for l, vec in zip(lam, vecs))
     route_gap = max(route_gap, abs(d2_inv - d2_ldl[qi]), abs(d2_eig - d2_ldl[qi]))
-    print(f"   q{qi+1} = {list(map(str, q))}: v = q - mu = {list(map(str, v))}, "
-          f"||v||^2 = {v @ v}")
-    print(f"        Lt xi = v -> xi = {list(map(str, xi))};  d^2 = xi1^2/D1 + xi2^2/D2 = {d2_ldl[qi]}")
-    print(f"        second way, v^T Sigma^-1 v = {d2_inv};  eigen route sum (v.w_j)^2/sigma_j^2 = {d2_eig}")
+    print(
+        f"   q{qi+1} = {list(map(str, q))}: v = q - mu = {list(map(str, v))}, "
+        f"||v||^2 = {v @ v}"
+    )
+    print(
+        f"        Lt xi = v -> xi = {list(map(str, xi))};  d^2 = xi1^2/D1 + xi2^2/D2 = {d2_ldl[qi]}"
+    )
+    print(
+        f"        second way, v^T Sigma^-1 v = {d2_inv};  eigen route sum (v.w_j)^2/sigma_j^2 = {d2_eig}"
+    )
 
 # float version with Cholesky vs numpy
 Sf = np.asarray(S, float)
@@ -169,11 +202,13 @@ inv_gap = max(abs(a) for a in (S @ Sinv - eye).ravel())
 ldl_gap = max(abs(a) for a in (Lt @ np.diag(D) @ Lt.T - S).ravel())
 assert inv_gap == 0 and ldl_gap == 0 and route_gap == 0, "exact checks failed"
 assert d2_ldl[0] == F(8, 3) and d2_ldl[1] == 8, "unexpected Mahalanobis distances"
-print(f"exact checks: S S^-1 - I = {inv_gap}, Lt D Lt^T - S = {ldl_gap}, "
-      f"largest gap between the exact d^2 routes = {route_gap}")
+print(
+    f"exact checks: S S^-1 - I = {inv_gap}, Lt D Lt^T - S = {ldl_gap}, "
+    f"largest gap between the exact d^2 routes = {route_gap}"
+)
 
 # Step 11: threshold -------------------------------------------------------------------
-tau = -2 * log(0.05)       # chi^2_2 quantile has the closed form -2 ln(alpha)
+tau = -2 * log(0.05)  # chi^2_2 quantile has the closed form -2 ln(alpha)
 print(f"\nStep 11. tau_0.05 = chi2_(2, 0.95) = -2 ln 0.05 = {tau:.4f}")
 for qi, d in enumerate(d2_ldl):
     print(f"   q{qi+1}: d^2 = {d} = {float(d):.4f} -> {'FLAG' if d > tau else 'normal'}")
@@ -184,20 +219,32 @@ Z1 = my_project(np.asarray(Qnew, float), np.asarray(xbar, float), w1[:, None])
 s1 = float(lam[0] * F(n - 1, n))
 print("\nWith only k = 1 component (sigma_1^2 = 3/4):")
 for qi in range(2):
-    rec = my_reconstruction_error(np.asarray(Qnew, float)[qi:qi + 1],
-                                  np.asarray(xbar, float), w1[:, None])[0]
-    print(f"   q{qi+1}: z1 = {Z1[qi,0]:+.4f}, d^2 = z1^2/sigma_1^2 = {Z1[qi,0]**2 / s1:.4f}, "
-          f"reconstruction error = {rec:.4f}")
+    rec = my_reconstruction_error(
+        np.asarray(Qnew, float)[qi : qi + 1], np.asarray(xbar, float), w1[:, None]
+    )[0]
+    print(
+        f"   q{qi+1}: z1 = {Z1[qi,0]:+.4f}, d^2 = z1^2/sigma_1^2 = {Z1[qi,0]**2 / s1:.4f}, "
+        f"reconstruction error = {rec:.4f}"
+    )
 print("   -> q2 is invisible to d^2 with k = 1 but has residual 2: see assumption A5.")
 
 # numbers for the report (docs/generated/small_results.tex, verif_small.tex) ------------
 M = Macros("small_results.tex")
-M["smallLamExactDiff"], M["smallLamDiff"], M["smallVecDiff"] = sci(a_lam_exact), sci(a_lam), sci(a_vec)
+M["smallLamExactDiff"], M["smallLamDiff"], M["smallVecDiff"] = (
+    sci(a_lam_exact),
+    sci(a_lam),
+    sci(a_vec),
+)
 M["smallSvdDiff"], M["smallCholDiff"], M["smallDtwoDiff"] = sci(a_svd), sci(a_chol), sci(a_d2)
 M["smallRouteGap"], M["smallInvGap"] = str(route_gap), str(inv_gap)
-M["smallSvdSigDiff"], M["smallSvdUDiff"], M["smallSvdVDiff"], M["smallSvdRec"] = sci(a_sv), sci(a_U), sci(a_V), sci(a_rec)
+M["smallSvdSigDiff"], M["smallSvdUDiff"], M["smallSvdVDiff"], M["smallSvdRec"] = (
+    sci(a_sv),
+    sci(a_U),
+    sci(a_V),
+    sci(a_rec),
+)
 M.save()
-ok = lambda x: r"\cmark" if x < 1e-8 else r"\xmark"
+ok = lambda x: r"\cmark" if x < LIB_TOL else r"\xmark"
 rows = [
     rf"Small example & $\hat\Sigma^{{-1}}$, $d^2(q_1)$, $d^2(q_2)$ & exact fractions, 3 exact routes & ${route_gap}$ & {ok(float(route_gap))} \\",
     rf"Small example & $\hat\Sigma\hat\Sigma^{{-1}}$ & $I$ (exact) & ${inv_gap}$ & {ok(float(inv_gap))} \\",
