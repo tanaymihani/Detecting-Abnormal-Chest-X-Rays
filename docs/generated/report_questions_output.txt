@@ -1,0 +1,11 @@
+1213 normal training scans, p = 784; validation 135 normal + 389 pneumonia; test 234 normal + 390 pneumonia
+k = 43 (90% explained-variance rule)
+Q1 all 784 pixels: 308504 parameters from 1213 scans; cond(Sigma_hat) = 1.99e+07; tau = 850.2; in-sample FAR 0.2119, held-out FAR 1.0000 (Hotelling 1.0000); sensitivity 1.000; AUC 0.374; median d^2 train 772, held-out 2.22e+03
+Q2 validation AUC by k: 2: 0.600, 5: 0.607, 10: 0.674, 20: 0.796, 30: 0.786, 43: 0.757, 50: 0.748, 75: 0.745, 100: 0.702; validation picks k = 20 (val AUC 0.796, test AUC 0.585); k = 43: val AUC 0.757, test AUC 0.530
+Q3 thresholds (5% of training normals): d^2 > 85.1, e(x) > 1.84; test pneumonia flagged by d^2 0.095, by e(x) 0.192; both 28, d^2 only 9, e(x) only 47, neither 306; held-out FAR d^2 0.1138, e(x) 0.2439; Spearman(d^2, e) all test 0.70, pneumonia 0.66, normal 0.79; AUC e(x) 0.430
+Q4 alpha = 0.01: tau = 67.46; sensitivity 0.228, specificity test 0.739, all held-out normals 0.797
+Q4 alpha = 0.05: tau = 59.30; sensitivity 0.367, specificity test 0.615, all held-out normals 0.694
+Q4 screening (Raw, k = 43): tau = 35.3 catches 0.900 of validation pneumonia (validation specificity 0.467); test sensitivity 0.877, specificity 0.274
+Q4 screening (Norm, k = 64): tau = 70.0 catches 0.900 of validation pneumonia (validation specificity 0.763); test sensitivity 0.882, specificity 0.436
+Q5 Spearman(d^2, brightness) on test normals: raw -0.10, normalised 0.07; Spearman(PC1 score, brightness) on training normals -0.92
+[macros] wrote 74 values to docs/generated/final_questions.tex
