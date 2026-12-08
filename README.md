@@ -6,14 +6,14 @@ We fit PCA and a multivariate normal distribution to **normal** PneumoniaMNIST c
 
 ## What we found
 
-Our question was: can a model learn what a normal chest X-ray looks like from normal scans only, and then flag the scans it cannot explain? The short answer is "partly": the math and the code hold up, but real X-rays break the model's assumptions.
+Our question was: can a model learn what a normal chest X-ray looks like from normal scans only, and then flag the scans it cannot explain? Our answer is partly: the math and the code are correct, but real X-rays do not meet the model's assumptions.
 
-- **The code is correct.** On simulated data where we know the true answer, the estimates land within sampling error and their errors shrink like 1/&radic;n (fitted slope -0.490, theory -0.5). On the real data our eigenvectors agree with NumPy to 1.5 &times; 10<sup>-11</sup>.
-- **The promise breaks.** With k = 43 components (0.901 of the variance) and &alpha; = 0.05, the model promises that about one healthy scan in twenty gets flagged; Hotelling's correction for small samples predicts 0.0776. On the 369 held-out normal scans the false-alarm rate is 0.3062, about three in ten. The scores have heavy tails (assumption A2) and the official test split is shifted from the training split (A4).
-- **Detection is weak on raw pixels.** The AUC for pneumonia against normal scans is 0.530, where 0.5 means guessing. The biggest components describe exposure and position, not the lungs (A5). Standardising each image first raises the AUC to 0.765.
-- **The five assigned questions** (Section 6 of the final report) add a few more answers. A Gaussian on all 784 raw pixels flags every held-out scan, so reducing the dimension first is necessary. Choosing k on the validation split picks k = 20 (test AUC 0.585). And a screening threshold that catches about 88% of pneumonia scans leaves only 27% of normal scans unflagged.
+- On simulated data where we know the true answer, our estimates land within sampling error and their errors shrink like 1/&radic;n (fitted slope -0.490, theory -0.5). On the real data our eigenvectors agree with NumPy to 1.5 &times; 10<sup>-11</sup>, so the code is correct.
+- With k = 43 components (0.901 of the variance) and &alpha; = 0.05, the model should flag about one healthy scan in twenty, and Hotelling's correction for small samples predicts 0.0776. On the 369 held-out normal scans the false-alarm rate is 0.3062, about three in ten. The scores have heavy tails (assumption A2) and the official test split is shifted from the training split (A4).
+- Detection is weak on raw pixels: the AUC for pneumonia against normal scans is 0.530, where 0.5 means guessing. The biggest components describe exposure and position rather than the lungs (A5). Standardising each image first raises the AUC to 0.765.
+- The five questions our team was assigned (Section 6 of the final report) add a few more answers. A Gaussian on all 784 raw pixels flags every held-out scan, so reducing the dimension first is necessary. Choosing k on the validation split picks k = 20 (test AUC 0.585). And a screening threshold that catches about 88% of pneumonia scans leaves only 27% of normal scans unflagged.
 
-The final report tells the whole story, and the slides and the demo show it in ten minutes.
+The final report has all the details, and the slides and the demo cover the main results in ten minutes.
 
 ## Final deliverables and reports
 
@@ -66,7 +66,7 @@ It only prints, in two parts. Part 1 is the 4-point example: the new points (3, 
    100          0.954        0.3496      0.05  0.488
 ```
 
-With `--alpha 0.01` the false-alarm rate at k = 43 is still 0.2033: a stricter threshold does not fix it, because the problem is the shape of the data, not the setting. These are the same numbers as `docs/generated/real_k_table.tex` and `docs/generated/real_far_table.tex`, which `src/run_real.py` writes.
+With `--alpha 0.01` the false-alarm rate at k = 43 is still 0.2033: a stricter threshold does not fix it, because the problem is in the data, not in the choice of &alpha;. These are the same numbers as `docs/generated/real_k_table.tex` and `docs/generated/real_far_table.tex`, which `src/run_real.py` writes.
 
 ## How to reproduce every result (from the repository root)
 
